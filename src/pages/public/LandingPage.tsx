@@ -109,16 +109,7 @@ export const LandingPage: React.FC = () => {
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12 pb-8 border-b border-slate-800/80">
             <div>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                whileInView={{ opacity: 1, scale: 1 }}
-                viewport={{ once: true }}
-                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-black uppercase tracking-wider mb-3 shadow-inner"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-purple-300 animate-pulse" />
-                <span>Proven Platform Impact</span>
-              </motion.div>
-              <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white mt-1" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+              <h2 className="text-3xl sm:text-5xl font-black tracking-tight text-white" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
                 Engineered for Measurable Career Growth
               </h2>
             </div>
@@ -133,8 +124,6 @@ export const LandingPage: React.FC = () => {
                 metric: '98.4%',
                 label: 'ATS Resume Match Rate',
                 sublabel: 'Optimized for modern corporate parsers',
-                badge: 'Top Tier',
-                badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
                 glowColor: 'group-hover:border-emerald-500/40',
                 icon: Award,
               },
@@ -142,8 +131,6 @@ export const LandingPage: React.FC = () => {
                 metric: '150+',
                 label: 'Curated Masterclasses',
                 sublabel: 'From architecture to interview prep',
-                badge: 'Updated Weekly',
-                badgeColor: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
                 glowColor: 'group-hover:border-purple-500/40',
                 icon: Video,
               },
@@ -151,8 +138,6 @@ export const LandingPage: React.FC = () => {
                 metric: '50,000+',
                 label: 'Active Explorers',
                 sublabel: 'Across 40+ countries & domains',
-                badge: '+34% this month',
-                badgeColor: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
                 glowColor: 'group-hover:border-indigo-500/40',
                 icon: Users,
               },
@@ -160,32 +145,22 @@ export const LandingPage: React.FC = () => {
                 metric: '$125K+',
                 label: 'Avg Starting Tech Salary',
                 sublabel: 'Live verified compensation index',
-                badge: 'High Demand',
-                badgeColor: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
                 glowColor: 'group-hover:border-amber-500/40',
                 icon: DollarSign,
               },
-            ].map(({ metric, label, sublabel, badge, badgeColor, glowColor, icon: Icon }, idx) => (
+            ].map(({ metric, label, sublabel, glowColor, icon: Icon }, idx) => (
               <motion.div
                 key={label}
-                initial={{ opacity: 0, y: 24 }}
+                initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.6, delay: idx * 0.1, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -8, scale: 1.02 }}
+                whileHover={{ y: -6 }}
                 className="h-full"
               >
                 <div className={`p-6 sm:p-7 rounded-3xl bg-white/[0.04] backdrop-blur-xl border border-white/10 ${glowColor} hover:bg-white/[0.07] hover:shadow-2xl hover:shadow-purple-500/10 transition-all duration-300 flex flex-col justify-between space-y-5 h-full group/card relative overflow-hidden`}>
-                  {/* Subtle top card glow line */}
-                  <div className="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-purple-500/40 to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity" />
-
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-purple-300 group-hover/card:scale-110 group-hover/card:bg-purple-500/20 transition-all duration-300 shadow-md">
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold border ${badgeColor} shadow-sm`}>
-                      {badge}
-                    </span>
+                  <div className="w-12 h-12 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-purple-300 group-hover/card:scale-110 group-hover/card:bg-purple-500/20 transition-all duration-300 shadow-md">
+                    <Icon className="w-6 h-6" />
                   </div>
 
                   <div className="space-y-1.5">
@@ -201,13 +176,10 @@ export const LandingPage: React.FC = () => {
       </section>
 
       {/* ═══════════════════════════════════════════════════════
-          SECTION 4: 4-STEP CAREER BLUEPRINT ARCHITECTURE (NEW SECTION)
+          SECTION 4: 4-STEP CAREER BLUEPRINT ARCHITECTURE
       ═══════════════════════════════════════════════════════ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-24 space-y-12">
         <div className="text-center space-y-3">
-          <span className="px-3.5 py-1.5 rounded-full bg-purple-100 text-[#4F20C9] text-xs font-black uppercase tracking-wider">
-            THE PATHSEEKER BLUEPRINT
-          </span>
           <h2 className="text-3xl sm:text-5xl font-black text-[#07031A] tracking-tight" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
             From Curiosity to Career Launch
           </h2>
@@ -223,8 +195,8 @@ export const LandingPage: React.FC = () => {
             { step: '03', title: 'Upskill & Practice', desc: 'Watch 150+ video masterclasses and download ATS resume templates.', icon: BookOpen },
             { step: '04', title: 'Land High-Paying Role', desc: 'Apply to top remote job postings and access interview handbooks.', icon: Award },
           ].map(({ step, title, desc, icon: Icon }, idx) => (
-            <ScrollAnimation key={step} delay={idx * 0.1} enable3DTilt={true}>
-              <div className="p-8 rounded-[32px] bg-white border border-slate-200 shadow-xl space-y-4 relative overflow-hidden group hover:border-[#4F20C9] transition-all">
+            <ScrollAnimation key={step} delay={idx * 0.08} enable3DTilt={false}>
+              <div className="p-8 rounded-[32px] bg-white border border-slate-200/90 shadow-lg hover:shadow-xl space-y-4 relative overflow-hidden group hover:border-[#4F20C9] transition-all duration-300">
                 <span className="text-5xl font-black text-purple-100 absolute top-4 right-4 font-mono group-hover:text-purple-200 transition-colors">
                   {step}
                 </span>
@@ -244,17 +216,18 @@ export const LandingPage: React.FC = () => {
       ═══════════════════════════════════════════════════════ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-20">
         <ScrollAnimation direction="up">
-          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-purple-50 via-indigo-50 to-purple-50 border border-purple-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-[#4F20C9] text-white flex items-center justify-center font-bold shrink-0 shadow-md">
                 <Sparkles className="w-6 h-6 animate-spin" style={{ animationDuration: '8s' }} />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded bg-[#4F20C9] text-white text-[10px] font-extrabold uppercase">
-                    Daily AI Insight
+                  <span className="text-xs font-bold text-[#4F20C9]">
+                    Daily Career Tip
                   </span>
-                  <span className="text-[11px] text-slate-500 font-semibold">Powered by Google Gemini</span>
+                  <span className="text-slate-300">•</span>
+                  <span className="text-[11px] text-slate-500 font-medium">Powered by Gemini AI</span>
                 </div>
                 <p className="text-sm font-bold text-slate-800 leading-relaxed max-w-3xl">
                   "{geminiTip}"
@@ -277,9 +250,6 @@ export const LandingPage: React.FC = () => {
       ═══════════════════════════════════════════════════════ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-24 space-y-12">
         <div className="text-center space-y-3">
-          <span className="px-3.5 py-1.5 rounded-full bg-purple-100 text-[#4F20C9] text-xs font-black uppercase tracking-wider">
-            TAILORED EXPERIENCE
-          </span>
           <h2 className="text-3xl sm:text-5xl font-black text-[#07031A] tracking-tight" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
             Choose Your Stage
           </h2>
@@ -294,34 +264,26 @@ export const LandingPage: React.FC = () => {
               title: 'Students',
               desc: 'Lay the foundation. Discover high-growth streams, build early portfolio projects, and prepare ATS resumes.',
               icon: GraduationCap,
-              tag: 'High School & College',
               color: 'bg-purple-50 text-[#4F20C9]',
             },
             {
               title: 'Graduates',
               desc: 'Accelerate your transition. Access junior software roles, behavioral interview guides, and industry news.',
               icon: Award,
-              tag: 'Recent Graduates',
               color: 'bg-indigo-50 text-indigo-600',
             },
             {
               title: 'Professionals',
               desc: 'Pivot and ascend. Explore senior engineering tracks, cloud architecture roadmaps, and salary benchmarks.',
               icon: Briefcase,
-              tag: 'Working Experts',
               color: 'bg-emerald-50 text-emerald-700',
             },
-          ].map(({ title, desc, icon: Icon, tag, color }, idx) => (
-            <ScrollAnimation key={title} delay={idx * 0.1} enable3DTilt={true}>
-              <div className="bg-white rounded-3xl p-8 shadow-xl border border-slate-200 flex flex-col justify-between space-y-6 h-full group hover:border-[#4F20C9] transition-all">
+          ].map(({ title, desc, icon: Icon, color }, idx) => (
+            <ScrollAnimation key={title} delay={idx * 0.1} enable3DTilt={false}>
+              <div className="bg-white rounded-3xl p-8 shadow-md hover:shadow-xl border border-slate-200 flex flex-col justify-between space-y-6 h-full group hover:border-[#4F20C9] transition-all duration-300">
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-bold ${color}`}>
-                      <Icon className="w-7 h-7" />
-                    </div>
-                    <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
-                      {tag}
-                    </span>
+                  <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-bold ${color}`}>
+                    <Icon className="w-7 h-7" />
                   </div>
                   <h3 className="text-2xl font-black text-[#07031A]">{title}</h3>
                   <p className="text-xs text-slate-500 leading-relaxed">{desc}</p>
@@ -329,7 +291,7 @@ export const LandingPage: React.FC = () => {
 
                 <Link
                   to="/careers"
-                  className="w-full py-3 rounded-2xl bg-slate-50 hover:bg-[#4F20C9] hover:text-white text-[#4F20C9] font-bold text-xs flex items-center justify-center gap-2 transition-all uppercase tracking-wider"
+                  className="w-full py-3 rounded-2xl bg-slate-50 group-hover:bg-[#4F20C9] text-[#4F20C9] group-hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition-all uppercase tracking-wider"
                 >
                   <span>Explore Paths</span>
                   <ArrowRight className="w-4 h-4" />
@@ -346,10 +308,7 @@ export const LandingPage: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-24 space-y-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="px-3.5 py-1.5 rounded-full bg-purple-100 text-[#4F20C9] text-xs font-black uppercase tracking-wider">
-              MULTIMEDIA HUB
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-[#07031A] mt-2" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+            <h2 className="text-3xl sm:text-4xl font-black text-[#07031A]" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
               Featured Video Masterclasses
             </h2>
           </div>
@@ -361,7 +320,7 @@ export const LandingPage: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {FEATURED_HOME_VIDEOS.map((v, idx) => (
-            <ScrollAnimation key={v.id} delay={idx * 0.08} enable3DTilt={true}>
+            <ScrollAnimation key={v.id} delay={idx * 0.08} enable3DTilt={false}>
               <div
                 onClick={() => setSelectedVideo(v)}
                 className="p-5 rounded-3xl bg-white border border-slate-200 shadow-md hover:shadow-xl transition-all space-y-3 cursor-pointer group flex flex-col justify-between h-full"
@@ -380,10 +339,10 @@ export const LandingPage: React.FC = () => {
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded bg-purple-50 text-[#4F20C9] text-[10px] font-extrabold uppercase">
+                    <span className="text-[11px] font-bold text-[#4F20C9]">
                       {v.cat}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-bold">{v.channel}</span>
+                    <span className="text-[10px] text-slate-400 font-semibold">{v.channel}</span>
                   </div>
 
                   <h4 className="font-extrabold text-sm text-[#07031A] line-clamp-2 leading-snug group-hover:text-[#4F20C9] transition-colors">
@@ -406,9 +365,6 @@ export const LandingPage: React.FC = () => {
       ═══════════════════════════════════════════════════════ */}
       <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-24 space-y-8">
         <div className="text-center space-y-3">
-          <span className="px-3.5 py-1.5 rounded-full bg-purple-100 text-[#4F20C9] text-xs font-black uppercase tracking-wider">
-            FREQUENTLY ASKED QUESTIONS
-          </span>
           <h2 className="text-3xl sm:text-5xl font-black text-[#07031A] tracking-tight" style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
             Got Questions? We Have Answers.
           </h2>
