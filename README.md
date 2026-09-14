@@ -1,220 +1,625 @@
-# 🧭 PathSeeker
+# PathSeeker
 
-**PathSeeker** is an AI-powered career guidance platform built to help students, fresh graduates, and career switchers figure out where they're actually headed — and how to get there.
+### AI-Powered Career Guidance Platform
 
-It's not just another job board. It's a full career operating system: personality-based quiz, curated career roadmaps, downloadable resources, video learning, and a live AI assistant — all in one place.
+PathSeeker is a career guidance platform built to help students, fresh graduates, and career switchers find the right career direction.
 
-**Live App** → [https://pathh-seeker.vercel.app](https://pathh-seeker.vercel.app)  
-**Backend API** → [https://path-seeker-production-ecd0.up.railway.app](https://path-seeker-production-ecd0.up.railway.app)
+It brings career discovery, personalized recommendations, learning resources, videos, career stories, bookmarks, and an AI assistant together in one place.
 
----
-
-## What It Does
-
-- 🎯 **Career Quiz** — Answer 5 sections of questions and get matched against 1,000+ real career paths based on your skills, interests, and values
-- 💼 **Career Explorer** — Browse high-growth tech careers with salary ranges, demand levels, required skills, and growth rates
-- 📚 **Resource Hub** — Download ATS-optimized resume templates, cloud roadmaps, interview handbooks, and more as PDFs
-- 🎬 **Multimedia Center** — 100+ curated YouTube videos organized by topic (AI, Cybersecurity, Design, etc.)
-- 🤖 **AI Assistant** — Powered by Google Gemini, it gives real-time career advice right inside the app
-- 📖 **Blog & Stories** — Real career pivot stories and industry articles pulled from live APIs
-- 🔖 **Bookmarks** — Save careers and resources to revisit later
-- 🔐 **Auth with OTP** — Email-based registration with OTP verification, JWT access/refresh tokens
+The idea behind PathSeeker is simple: **help users understand their options, identify the skills they need, and find a practical path forward.**
 
 ---
 
-## Tech Stack
+## Live Project
 
-**Frontend**
-- React 19 + TypeScript
-- Vite (build tool)
-- Tailwind CSS (utility-first styling)
-- Framer Motion (animations)
-- Zustand (global state)
-- Axios (API calls)
-
-**Backend**
-- Node.js + Express
-- MongoDB + Mongoose
-- JWT Authentication (access + refresh tokens)
-- Nodemailer (OTP emails via Gmail SMTP)
-- Google Gemini API (AI assistant)
-
-**Deployment**
-- Frontend → Vercel
-- Backend → Railway
-- Database → MongoDB Atlas
+| Platform          | Link                                                |
+| ----------------- | --------------------------------------------------- |
+| Live Application  | https://pathh-seeker.vercel.app                     |
+| Backend API       | https://path-seeker-production-ecd0.up.railway.app  |
+| GitHub Repository | https://github.com/muhammadezaananjum15/path-seeker |
 
 ---
 
-## Project Structure
+## Features
 
+### Career Quiz
+
+PathSeeker includes a multi-section career quiz designed to understand a user's:
+
+* Skills
+* Interests
+* Personality
+* Values
+* Career preferences
+
+The quiz contains **5 sections** and matches users with relevant career options from a database containing **1,000+ career paths**.
+
+### Career Explorer
+
+Users can explore different technology and high-growth careers with information such as:
+
+* Salary ranges
+* Demand levels
+* Required skills
+* Growth rates
+* Career descriptions
+
+This helps users compare different career options before deciding what to pursue.
+
+### Resource Hub
+
+The Resource Hub provides downloadable career resources to help users prepare for their professional journey.
+
+Resources include:
+
+* ATS-friendly resume templates
+* Resume guides
+* Cloud computing roadmaps
+* Interview handbooks
+* Career preparation resources
+
+### Multimedia Center
+
+PathSeeker includes a collection of **100+ curated YouTube videos** organized by different topics.
+
+Users can find learning content related to:
+
+* Artificial Intelligence
+* Cybersecurity
+* Web Development
+* UI/UX Design
+* Cloud Computing
+* Other technology fields
+
+### AI Career Assistant
+
+The platform includes an AI-powered career assistant that helps users with career-related questions.
+
+The assistant can provide guidance about:
+
+* Career choices
+* Required skills
+* Learning paths
+* Technology fields
+* Career development
+
+### Blog and Career Stories
+
+PathSeeker also provides career-related articles and real-world career stories.
+
+Content is retrieved through external APIs so users can discover additional industry information and career experiences.
+
+### Bookmarks
+
+Users can bookmark careers and resources they find useful.
+
+Saved items can be accessed later from their account.
+
+### Authentication
+
+PathSeeker includes a complete authentication system with:
+
+* Email registration
+* OTP verification
+* JWT access tokens
+* JWT refresh tokens
+* Protected routes
+* User sessions
+
+---
+
+# Tech Stack
+
+## Frontend
+
+<p>
+<img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite">
+<img src="https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS">
+<img src="https://img.shields.io/badge/Framer_Motion-EF008C?style=for-the-badge&logo=framer&logoColor=white" alt="Framer Motion">
+<img src="https://img.shields.io/badge/Zustand-443E38?style=for-the-badge" alt="Zustand">
+<img src="https://img.shields.io/badge/Axios-5A29E6?style=for-the-badge&logo=axios&logoColor=white" alt="Axios">
+</p>
+
+## Backend
+
+<p>
+<img src="https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js">
+<img src="https://img.shields.io/badge/Express.js-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js">
+<img src="https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB">
+<img src="https://img.shields.io/badge/Mongoose-880000?style=for-the-badge&logo=mongoose&logoColor=white" alt="Mongoose">
+<img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT">
+<img src="https://img.shields.io/badge/Nodemailer-22B573?style=for-the-badge" alt="Nodemailer">
+</p>
+
+## APIs and Services
+
+<p>
+<img src="https://img.shields.io/badge/Google_Gemini_API-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini API">
+<img src="https://img.shields.io/badge/YouTube_API-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube API">
+<img src="https://img.shields.io/badge/Gmail_SMTP-EA4335?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail SMTP">
+</p>
+
+## Deployment
+
+<p>
+<img src="https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel">
+<img src="https://img.shields.io/badge/Railway-0B0D0E?style=for-the-badge&logo=railway&logoColor=white" alt="Railway">
+<img src="https://img.shields.io/badge/MongoDB_Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white" alt="MongoDB Atlas">
+</p>
+
+---
+
+# API Integration
+
+PathSeeker uses external APIs and services to support some of its core features.
+
+* **Google Gemini API** — powers the AI career assistant
+* **YouTube API** — provides curated learning videos
+* **External content APIs** — provide career articles and stories
+* **Gmail SMTP** — used for sending OTP verification emails
+
+API keys and sensitive credentials are stored securely as environment variables and are not included in the public source code.
+
+---
+
+# Project Architecture
+
+PathSeeker uses a separate frontend and backend architecture.
+
+```text
+                    PathSeeker
+                        |
+             +----------+----------+
+             |                     |
+         Frontend               Backend
+             |                     |
+      React + TypeScript     Node + Express
+             |                     |
+      Zustand + Axios       Controllers + Routes
+             |                     |
+             +-------- API --------+
+                        |
+                  MongoDB Atlas
+                        |
+          +-------------+-------------+
+          |             |             |
+        Users        Careers      Resources
+                        |
+                  External APIs
+                        |
+             +----------+----------+
+             |                     |
+        Gemini API            YouTube API
 ```
+
+---
+
+# Project Structure
+
+```text
 pathseeker/
-├── src/                        # React frontend
+│
+├── src/
 │   ├── components/
-│   │   ├── layout/             # Navbar, Footer
-│   │   └── ui/                 # Chatbot, modals, toasts
+│   │   ├── layout/
+│   │   │   ├── Navbar
+│   │   │   └── Footer
+│   │   │
+│   │   └── ui/
+│   │       ├── Chatbot
+│   │       ├── Modals
+│   │       └── Toasts
+│   │
 │   ├── pages/
-│   │   ├── public/             # Landing, Login, Register, About, Contact
-│   │   ├── user/               # Dashboard, Quiz, Careers, Resources, etc.
-│   │   └── admin/              # Admin panel
-│   ├── services/               # API service functions
-│   ├── stores/                 # Zustand state (auth, etc.)
-│   └── utils/                  # Helpers, PDF generator
+│   │   ├── public/
+│   │   │   ├── Landing
+│   │   │   ├── Login
+│   │   │   ├── Register
+│   │   │   ├── About
+│   │   │   └── Contact
+│   │   │
+│   │   ├── user/
+│   │   │   ├── Dashboard
+│   │   │   ├── Quiz
+│   │   │   ├── Careers
+│   │   │   ├── Resources
+│   │   │   └── ...
+│   │   │
+│   │   └── admin/
+│   │       └── Admin Panel
+│   │
+│   ├── services/
+│   │   └── API Services
+│   │
+│   ├── stores/
+│   │   └── Zustand Stores
+│   │
+│   └── utils/
+│       ├── Helper Functions
+│       └── PDF Generator
 │
-├── server/                     # Express backend
+├── server/
 │   └── src/
-│       ├── config/             # MongoDB connection
-│       ├── controllers/        # Route logic (auth, careers, etc.)
-│       ├── models/             # Mongoose schemas
-│       ├── routes/             # API route definitions
-│       └── utils/              # Email sender, OTP generator
+│       ├── config/
+│       │   └── MongoDB Connection
+│       │
+│       ├── controllers/
+│       │   ├── Auth
+│       │   ├── Careers
+│       │   ├── Resources
+│       │   └── ...
+│       │
+│       ├── models/
+│       │   └── Mongoose Schemas
+│       │
+│       ├── routes/
+│       │   └── API Routes
+│       │
+│       └── utils/
+│           ├── Email Sender
+│           └── OTP Generator
 │
-├── public/                     # Static assets (favicon, icons)
-├── index.html                  # Vite HTML entry
-└── vite.config.ts              # Vite + API proxy config
+├── public/
+├── index.html
+├── vite.config.ts
+└── package.json
 ```
 
 ---
 
-## Getting Started Locally
+# Getting Started
 
-### Prerequisites
-- Node.js v18+
-- npm v9+
-- A MongoDB Atlas cluster (or local MongoDB)
-- A Gmail account with an App Password for email OTPs
+## Prerequisites
 
-### 1. Clone the repo
+Before running the project locally, make sure you have:
+
+* Node.js 18+
+* npm 9+
+* MongoDB Atlas or a local MongoDB instance
+* Gmail account with an App Password
+* Google Gemini API access
+
+---
+
+## Clone the Repository
 
 ```bash
-git clone https://github.com/your-username/path-seeker.git
+git clone https://github.com/muhammadezaananjum15/path-seeker.git
+
 cd path-seeker
 ```
 
-### 2. Install all dependencies
+---
+
+## Install Dependencies
+
+Install the frontend dependencies:
 
 ```bash
-npm install          # installs frontend deps
-cd server && npm install   # installs backend deps
+npm install
+```
+
+Then install the backend dependencies:
+
+```bash
+cd server
+npm install
 cd ..
 ```
 
-### 3. Configure environment variables
+---
 
-Copy the example file and fill it in:
+## Environment Configuration
 
-```bash
-cp server/.env.example server/.env
-```
+Create a `.env` file inside the `server` directory and add the required environment variables.
 
-Open `server/.env` and set at minimum:
+The project uses environment variables for database access, authentication, email services, and external APIs.
 
-```env
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
+Keep these values private and do not commit them to GitHub.
 
-MONGO_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/pathseeker
+---
 
-JWT_ACCESS_SECRET=your_access_secret_here
-JWT_REFRESH_SECRET=your_refresh_secret_here
+# Run Locally
 
-EMAIL_HOST=smtp.gmail.com
-EMAIL_PORT=587
-EMAIL_USER=your_email@gmail.com
-EMAIL_PASS=your_gmail_app_password
+PathSeeker requires both the frontend and backend to run.
 
-GEMINI_API_KEY=your_google_gemini_api_key
-```
-
-> **Gmail App Password**: Go to your Google Account → Security → 2-Step Verification → App Passwords → Generate one for "Mail". Use that as `EMAIL_PASS`.
-
-### 4. Run the app
-
-Open two terminals:
+## Start the Backend
 
 ```bash
-# Terminal 1 — Backend
 cd server
 npm run dev
+```
 
-# Terminal 2 — Frontend
+The backend will run on:
+
+```text
+http://localhost:5000
+```
+
+## Start the Frontend
+
+Open another terminal and run:
+
+```bash
 npm run dev
 ```
 
-Frontend runs at `http://localhost:5173`  
-Backend runs at `http://localhost:5000`
+The frontend will run on:
 
-The Vite dev server proxies `/api/*` requests to the backend automatically.
+```text
+http://localhost:5173
+```
 
----
-
-## Deploying
-
-### Backend → Railway
-
-1. Push your code to GitHub
-2. Create a new Railway project → connect your GitHub repo
-3. In Railway → your service → **Variables**, add all the env vars from `server/.env`
-4. Make sure `NODE_ENV=production` and your `MONGO_URI` points to Atlas
-5. Railway auto-deploys on every push
-
-### Frontend → Vercel
-
-1. Import your GitHub repo on [vercel.com](https://vercel.com)
-2. In Vercel → Project Settings → **Environment Variables**, add:
-   ```
-   VITE_API_BASE_URL=https://your-railway-backend-url.up.railway.app/api
-   ```
-3. Vercel auto-deploys on every push to `main`
-
-### MongoDB Atlas
-
-1. Create a free cluster at [cloud.mongodb.com](https://cloud.mongodb.com)
-2. Go to **Network Access** → Add IP → Allow from Anywhere (`0.0.0.0/0`) so Railway can connect
-3. Copy your connection string into `MONGO_URI`
+During development, Vite proxies API requests to the Express backend.
 
 ---
 
-## Environment Variables Reference
+# Deployment
 
-| Variable | Where to set | What it does |
-|---|---|---|
-| `MONGO_URI` | Railway + local `.env` | MongoDB Atlas connection string |
-| `JWT_ACCESS_SECRET` | Railway + local `.env` | Signs access tokens (keep secret) |
-| `JWT_REFRESH_SECRET` | Railway + local `.env` | Signs refresh tokens (keep secret) |
-| `NODE_ENV` | Railway | Set to `production` on Railway |
-| `CLIENT_URL` | Railway | Your Vercel frontend URL |
-| `EMAIL_USER` | Railway + local `.env` | Gmail address for sending OTPs |
-| `EMAIL_PASS` | Railway + local `.env` | Gmail App Password |
-| `GEMINI_API_KEY` | Railway + local `.env` | Google Gemini AI key |
-| `VITE_API_BASE_URL` | Vercel | Railway backend URL (frontend only) |
+PathSeeker is deployed using three main services.
+
+| Service  | Platform      | Purpose              |
+| -------- | ------------- | -------------------- |
+| Frontend | Vercel        | React application    |
+| Backend  | Railway       | Express API          |
+| Database | MongoDB Atlas | Application database |
 
 ---
 
-## Common Issues
+## Backend Deployment
 
-**Users not appearing in MongoDB Atlas**  
-Make sure `MONGO_URI` is set in Railway's Variables dashboard (not just in your local `.env` — that file doesn't upload to Railway). Also whitelist `0.0.0.0/0` in Atlas Network Access.
+The backend is deployed on Railway.
 
-**405 Method Not Allowed on Railway**  
-This happens when Railway defaults to a static file server instead of Node.js. The `Procfile` and `nixpacks.toml` in this repo already fix that — just make sure they're committed.
+General deployment process:
 
-**OTP emails not sending**  
-Set `EMAIL_USER` and `EMAIL_PASS` (Gmail App Password, not your regular Gmail password) in Railway Variables. If SMTP isn't configured, the OTP code is returned in the API response as a fallback for testing.
+1. Push the project to GitHub.
+2. Create a Railway project.
+3. Connect the GitHub repository.
+4. Configure the backend service.
+5. Add the required environment variables.
+6. Set the production environment.
+7. Deploy the service.
 
-**CORS errors from Vercel**  
-Make sure `CLIENT_URL` on Railway matches your exact Vercel URL (`https://pathh-seeker.vercel.app`) and that `VITE_API_BASE_URL` on Vercel points to your Railway backend.
-
----
-
-## Contributing
-
-Pull requests are welcome. For major changes, open an issue first to discuss what you'd like to change.
+Railway can automatically redeploy the backend when changes are pushed to the connected repository.
 
 ---
 
-## License
+## Frontend Deployment
 
-MIT
+The frontend is deployed on Vercel.
+
+General deployment process:
+
+1. Import the GitHub repository into Vercel.
+2. Configure the project.
+3. Add the backend API URL as an environment variable.
+4. Build and deploy the application.
+
+Vercel can automatically redeploy the frontend when new changes are pushed.
+
+---
+
+## Database
+
+PathSeeker uses **MongoDB Atlas** as its production database.
+
+The backend connects to MongoDB through the configured database connection string.
+
+For production deployments, make sure the database access rules allow the deployed backend to connect while keeping the database properly secured.
+
+---
+
+# Authentication Flow
+
+PathSeeker uses OTP verification and JWT authentication.
+
+```text
+User
+  |
+  v
+Registration
+  |
+  v
+OTP Verification
+  |
+  v
+Account Verified
+  |
+  v
+Login
+  |
+  v
+JWT Authentication
+  |
+  v
+Protected Routes
+  |
+  v
+Authenticated User
+```
+
+The application uses access and refresh tokens to manage authenticated sessions.
+
+---
+
+# Backend Structure
+
+The backend follows a controller, model, and route-based structure.
+
+```text
+Request
+   |
+   v
+Route
+   |
+   v
+Controller
+   |
+   v
+Model
+   |
+   v
+MongoDB
+```
+
+This keeps the backend logic separated into different responsibilities and makes the project easier to maintain.
+
+---
+
+# Security
+
+Sensitive information is not stored directly in the source code.
+
+The following should always remain private:
+
+* MongoDB credentials
+* JWT secrets
+* API keys
+* Gmail App Passwords
+* Other service credentials
+
+All sensitive configuration should be stored using environment variables.
+
+If a secret is accidentally pushed to a public repository, it should be revoked and replaced immediately.
+
+---
+
+# Common Issues
+
+## MongoDB Connection Problems
+
+If users or other data are not appearing in MongoDB Atlas, check:
+
+* The MongoDB connection string
+* Database username and password
+* Database permissions
+* MongoDB Atlas Network Access
+* Railway environment variables
+* Railway deployment logs
+
+Remember that a local `.env` file is not automatically available on Railway.
+
+Production environment variables must be configured inside Railway.
+
+---
+
+## OTP Email Problems
+
+If OTP emails are not being delivered, check:
+
+* Gmail account configuration
+* Gmail App Password
+* SMTP settings
+* Railway environment variables
+* Backend logs
+
+The application can also provide the OTP through the API response during testing when email delivery is not configured.
+
+---
+
+## CORS Problems
+
+If the frontend shows a CORS error, make sure the backend is configured to accept requests from the deployed Vercel frontend.
+
+The frontend API URL should also point to the correct Railway backend.
+
+---
+
+## Railway 405 Error
+
+A `405 Method Not Allowed` response can occur when the backend is not being started correctly.
+
+Check:
+
+* Railway service configuration
+* Backend start command
+* Deployment logs
+* `Procfile`
+* `nixpacks.toml`
+* Backend directory configuration
+
+---
+
+# Development Approach
+
+PathSeeker was built with a focus on keeping the application modular and easy to extend.
+
+The frontend is divided into reusable components, pages, services, stores, and utilities.
+
+The backend separates routes, controllers, models, configuration, and utility functions.
+
+This structure makes it easier to add new career data, resources, APIs, authentication features, and other functionality without changing the entire application.
+
+---
+
+# Future Improvements
+
+Some areas that can be expanded in future versions include:
+
+* More personalized career recommendations
+* Additional career categories
+* More learning resources
+* Improved AI recommendations
+* Advanced user dashboards
+* Progress tracking
+* Career skill assessments
+* More detailed career roadmaps
+
+---
+
+# Contributing
+
+Contributions are welcome.
+
+To contribute:
+
+```text
+1. Fork the repository
+2. Create a new branch
+3. Make your changes
+4. Test the project
+5. Commit your changes
+6. Push your branch
+7. Open a Pull Request
+```
+
+For larger changes, opening an issue first is recommended so the idea can be discussed before implementation.
+
+---
+
+# License
+
+This project is licensed under the **MIT License**.
+
+---
+
+# Author
+
+**Muhammad Ezaan Anjum**
+
+Web Developer
+
+[GitHub](https://github.com/muhammadezaananjum15)
+[LinkedIn](https://linkedin.com/in/muhammad-ezaan-anjum)
+
+---
+
+# Project Goal
+
+PathSeeker was created around a simple problem: career information is often scattered across different platforms.
+
+One website might have career information, another might have learning resources, another might have videos, and users still have to figure out what to do next.
+
+PathSeeker brings these pieces together into one platform so users can explore careers, understand the skills involved, find useful resources, and get AI-powered guidance along the way.
+
+**Built to make career exploration more structured, practical, and accessible.**
+
+---
+
+## Support
+
+If you find the project useful or interesting, consider giving the repository a star on GitHub.
+
+Feedback, suggestions, and contributions are welcome.
