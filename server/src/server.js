@@ -1,38 +1,14 @@
-import dotenv from 'dotenv';
+import './config/env.js';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
-
-// ─── Load .env FIRST — before any other imports that need env vars ────────────
-const __filenameEnv = fileURLToPath(import.meta.url);
-const __dirnameEnv = path.dirname(__filenameEnv);
-
-// Priority 1: server/.env  (canonical — what the user edits)
-dotenv.config({ path: path.resolve(__dirnameEnv, '..', '.env') });
-
-const hasMongoUri = () =>
-  Boolean(
-    process.env.MONGO_URI ||
-    process.env.MONGODB_URI ||
-    process.env.MONGO_URL ||
-    process.env.DATABASE_URL
-  );
-
-// Priority 2: server/src/.env  (legacy mirror — kept for backward compat)
-if (!hasMongoUri()) {
-  dotenv.config({ path: path.join(__dirnameEnv, '.env') });
-}
-
-// Priority 3: project root .env  (last resort)
-if (!hasMongoUri()) {
-  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
-}
-// ─────────────────────────────────────────────────────────────────────────────
+import { fileURLToPath, pathToFileURL } from 'url';
 
 import express from 'express';
 import cors from 'cors';
 import { connectDB } from './config/db.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import bcrypt from 'bcryptjs';
+import { User } from './models/User.js';
 
 // ─── Route Imports ────────────────────────────────────────────────────────────
 import authRoutes from './routes/authRoutes.js';
@@ -59,38 +35,70 @@ import contentRoutes from './routes/contentRoutes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT || 5000);
+if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
 
-// ─── Startup: Validate critical env vars ──────────────────────────────────────
-const warnMissing = (key) => {
-  if (!process.env[key]) {
-    console.warn(`[PathSeeker] ⚠️  Missing env var: ${key} — some features may be limited.`);
+const validateStartupConfig = () => {
+  for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
+    if (!process.env[key] || process.env[key].length < 32) {
+      throw new Error(`${key} must be configured with at least 32 characters.`);
+    }
   }
 };
-if (!hasMongoUri()) {
-  console.warn('[PathSeeker] ⚠️  Missing MongoDB URI env var (MONGO_URI / MONGODB_URI / MONGO_URL / DATABASE_URL).');
-}
-warnMissing('JWT_ACCESS_SECRET');
-warnMissing('GEMINI_API_KEY');
-warnMissing('YOUTUBE_API_KEY');
-warnMissing('GOOGLE_SEARCH_API_KEY');
-// ─────────────────────────────────────────────────────────────────────────────
 
-// Connect to MongoDB
-connectDB();
+const bootstrapAdmin = async () => {
+  if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true') return;
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email || !password || password.length < 16) {
+    throw new Error('Admin bootstrap requires ADMIN_EMAIL and an ADMIN_PASSWORD of at least 16 characters.');
+  }
+  const existing = await User.findOne({ email });
+  if (existing) {
+    if (existing.role !== 'admin') throw new Error('The configured admin email already belongs to a non-admin account.');
+    return;
+  }
+  if (await User.exists({ role: 'admin' })) return;
+  await User.create({
+    name: 'PathSeeker Administrator',
+    email,
+    passwordHash: await bcrypt.hash(password, 12),
+    role: 'admin',
+    isVerified: true,
+  });
+  console.log('[PathSeeker] Initial admin account created. Disable ADMIN_BOOTSTRAP_ENABLED after setup.');
+};
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
-app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests from localhost, Vercel frontend, Railway, or custom CLIENT_URL
-      callback(null, true);
-    },
-    credentials: true,
-  })
-);
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:3000,http://localhost:5173')
+  .split(',').map((origin) => origin.trim()).filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
+  credentials: true,
+}));
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  next();
+});
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use((req, _res, next) => {
+  const header = req.headers.cookie;
+  req.cookies = Object.fromEntries((header || '').split(';').filter(Boolean).map((part) => {
+    const index = part.indexOf('=');
+    const key = part.slice(0, index).trim();
+    const value = part.slice(index + 1).trim();
+    try { return [key, decodeURIComponent(value)]; } catch { return [key, '']; }
+  }));
+  next();
+});
 
 // ─── Support navigator.sendBeacon (which may send text/plain or blob JSON) ────
 app.use(express.text({ type: ['text/plain', 'application/json'] }));
@@ -105,18 +113,9 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 app.get('/api/health', (_req, res) => {
   res.json({
     success: true,
-    message: 'PathSeeker API is active',
+    status: 'healthy',
     timestamp: new Date(),
-    apis: {
-      gemini: Boolean(process.env.GEMINI_API_KEY),
-      youtube: Boolean(process.env.YOUTUBE_API_KEY),
-      googleSearch: Boolean(process.env.GOOGLE_SEARCH_API_KEY),
-      tavily: Boolean(process.env.TAVILY_API_KEY),
-      claude: Boolean(
-        process.env.ANTHROPIC_API_KEY &&
-        !process.env.ANTHROPIC_API_KEY.includes('YOUR_')
-      ),
-    },
+    database: 'connected',
   });
 });
 // ─────────────────────────────────────────────────────────────────────────────
@@ -163,8 +162,18 @@ try {
 // Centralized Error Handler
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`\n╔═══════════════════════════════════════════════╗`);
-  console.log(`║  PathSeeker API  →  http://localhost:${PORT}   ║`);
-  console.log(`╚═══════════════════════════════════════════════╝\n`);
-});
+const start = async () => {
+  validateStartupConfig();
+  await connectDB();
+  await bootstrapAdmin();
+  app.listen(PORT, () => console.log(`[PathSeeker] API listening on port ${PORT}.`));
+};
+
+if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
+  start().catch((error) => {
+    console.error(`[PathSeeker] Startup failed: ${error.message}`);
+    process.exitCode = 1;
+  });
+}
+
+export { app, start };

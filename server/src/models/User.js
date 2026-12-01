@@ -21,7 +21,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['student', 'graduate', 'professional', 'admin', 'user'],
+      enum: ['student', 'graduate', 'professional', 'admin'],
       default: 'student',
       index: true,
     },
