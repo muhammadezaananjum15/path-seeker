@@ -9,7 +9,8 @@ lerna-debug.log*
 
 # ─── Dependencies ─────────────────────────────────────────────────────────────
 node_modules
-server/node_modules
+frontend/node_modules
+backend/node_modules
 
 # ─── Build Output ──────────────────────────────────────────────────────────────
 dist
@@ -23,14 +24,14 @@ next-env.d.ts
 .env
 .env.local
 .env.production
-server/.env
-server/src/.env
+backend/.env
+backend/src/.env
 # Keep .env.example (it's a safe template with no secrets)
-!server/.env.example
+!backend/.env.example
 
 # ─── Uploaded Files ───────────────────────────────────────────────────────────
 uploads/
-server/uploads/
+backend/uploads/
 
 # ─── Editor / OS ──────────────────────────────────────────────────────────────
 .vscode/*

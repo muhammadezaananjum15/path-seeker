@@ -2,7 +2,7 @@
 providers = ['node']
 
 [build]
-cmds = ['npm install']
+cmds = ['npm install --prefix backend']
 
 [start]
-cmd = 'node server/src/server.js'
+cmd = 'npm --prefix backend run start'

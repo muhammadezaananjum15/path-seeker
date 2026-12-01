@@ -1,1 +1,1 @@
-web: node server/src/server.js
+web: npm --prefix backend run start
