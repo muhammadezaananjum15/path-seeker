@@ -1,26 +1,12 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import dotenv from 'dotenv';
-import path from 'path';
-import dns from 'dns';
-
-if (process.platform === 'win32' && !process.env.RAILWAY_ENVIRONMENT) {
-  try {
-    dns.setServers(['8.8.8.8', '1.1.1.1']);
-  } catch (e) {}
-}
-
-dotenv.config({ path: path.resolve(process.cwd(), 'server', '.env') });
+import '../config/env.js';
 
 const getMongoUri = () =>
   process.env.MONGO_URI ||
   process.env.MONGODB_URI ||
   process.env.MONGO_URL ||
   process.env.DATABASE_URL;
-
-if (!getMongoUri()) {
-  dotenv.config({ path: path.resolve(process.cwd(), 'server', 'src', '.env') });
-}
 
 import { User } from '../models/User.js';
 import { Profile } from '../models/Profile.js';
@@ -35,10 +21,22 @@ const seedDB = async () => {
   try {
     const mongoUri = getMongoUri();
     if (!mongoUri) {
-      throw new Error('No MongoDB URI found in environment variables (MONGO_URI / MONGODB_URI / MONGO_URL).');
+      throw new Error('Configure MONGO_URI before seeding.');
+    }
+    if (process.env.ALLOW_DESTRUCTIVE_SEED !== 'true') {
+      throw new Error('Seeding clears collections. Set ALLOW_DESTRUCTIVE_SEED=true only for an isolated seed database.');
+    }
+    const databaseName = new URL(mongoUri).pathname.replace(/^\//, '').split('?')[0];
+    if (!databaseName.endsWith('_seed')) {
+      throw new Error('Refusing to clear a database unless its name ends with _seed.');
+    }
+    const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const adminPassword = process.env.ADMIN_PASSWORD;
+    if (!adminEmail || !adminPassword || adminPassword.length < 16) {
+      throw new Error('Configure ADMIN_EMAIL and an ADMIN_PASSWORD of at least 16 characters for seeding.');
     }
     await mongoose.connect(mongoUri);
-    console.log('[Seed] Connected to MongoDB Atlas/Railway...');
+    console.log(`[Seed] Connected to isolated database ${databaseName}.`);
 
     // Clear existing collections
     await User.deleteMany({});
@@ -52,13 +50,10 @@ const seedDB = async () => {
     console.log('[Seed] Cleared existing database collections.');
 
     // 1. Create System Admin
-    const salt = await bcrypt.genSalt(10);
-    const adminPassword = await bcrypt.hash('420420420', salt);
-
     const admin = await User.create({
-      name: 'System Administrator',
-      email: 'admin420@gmail.com',
-      passwordHash: adminPassword,
+      name: 'PathSeeker Administrator',
+      email: adminEmail,
+      passwordHash: await bcrypt.hash(adminPassword, 12),
       role: 'admin',
       isVerified: true,
     });
@@ -421,14 +416,7 @@ const seedDB = async () => {
 
     console.log('[Seed] Success stories created.');
 
-    console.log('\n======================================================');
-    console.log('SUCCESS: Database seeded successfully!');
-    console.log('Default Credentials:');
-    console.log('  Admin:        admin@pathseeker.com        / Admin@123456');
-    console.log('  Student:      student@pathseeker.com      / Student@123456');
-    console.log('  Graduate:     graduate@pathseeker.com     / Graduate@123456');
-    console.log('  Professional: pro@pathseeker.com          / Pro@123456');
-    console.log('======================================================\n');
+    console.log('[Seed] Isolated seed database populated.');
 
     process.exit(0);
   } catch (error) {
