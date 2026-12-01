@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import bcrypt from 'bcryptjs';
@@ -203,19 +206,55 @@ test('loads an administrator separately and ignores user-supplied role claims', 
   assert.equal(denied.response.status, 403);
 });
 
-test('retains database records after reconnecting the backend connection', async () => {
-  await closeApi();
-  await mongoose.disconnect();
-  await connectDB();
-  await listen();
+test('retains database records after restarting the backend process', async () => {
   assert.ok(await User.findById(users.student._id));
   assert.ok(await Profile.findOne({ userId: users.student._id }));
   assert.ok(await QuizResult.findOne({ userId: users.student._id }));
   assert.ok(await Bookmark.findById(bookmarkId));
+  await closeApi();
+  await mongoose.disconnect();
 
-  const history = await request('/api/quiz/history', { token: tokens.student });
-  assert.equal(history.response.status, 200);
-  assert.equal(history.body.history.length, 1);
+  const probe = createServer();
+  probe.listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const port = probe.address().port;
+  await new Promise((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
+
+  const child = spawn(process.execPath, ['src/server.js'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let childErrors = '';
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk) => { childErrors += chunk; });
+  const childBase = `http://127.0.0.1:${port}`;
+  let healthy = false;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (child.exitCode !== null) break;
+    try {
+      const response = await fetch(`${childBase}/api/health`);
+      if (response.ok) {
+        healthy = true;
+        break;
+      }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  try {
+    assert.equal(healthy, true, `backend process did not become healthy: ${childErrors}`);
+    const response = await fetch(`${childBase}/api/quiz/history`, {
+      headers: { Authorization: `Bearer ${tokens.student}` },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).history.length, 1);
+  } finally {
+    child.kill();
+    await once(child, 'exit');
+  }
+
+  await connectDB();
+  await listen();
 });
 
 test('deletes a bookmark for its owner', async () => {
