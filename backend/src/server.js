@@ -4,10 +4,12 @@ import { pathToFileURL } from 'url';
 
 import express from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import { connectDB } from './config/db.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import bcrypt from 'bcryptjs';
 import { User } from './models/User.js';
+import { syncVaultKeysToEnv } from './controllers/adminController.js';
 
 // ─── Route Imports ────────────────────────────────────────────────────────────
 import authRoutes from './routes/authRoutes.js';
@@ -35,8 +37,36 @@ import careerPathRoutes from './routes/careerPathRoutes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 5000);
 if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+
+const sanitizeObject = (value) => {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(sanitizeObject);
+  const clean = {};
+  for (const [key, val] of Object.entries(value)) {
+    if (key.startsWith('$') || key.includes('.')) continue;
+    clean[key] = sanitizeObject(val);
+  }
+  return clean;
+};
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+});
 
 const validateStartupConfig = () => {
   for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
@@ -47,7 +77,7 @@ const validateStartupConfig = () => {
 };
 
 const bootstrapAdmin = async () => {
-  if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true') return;
+  if (process.env.ADMIN_BOOTSTRAP_ENABLED !== 'true' || process.env.NODE_ENV === 'test') return;
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
   if (!email || !password || password.length < 16) {
@@ -84,11 +114,20 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
   if (process.env.NODE_ENV === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
 });
+app.use('/api', apiLimiter);
+app.use('/api/auth', authLimiter);
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use((req, _res, next) => {
+  if (req.body && typeof req.body === 'object') req.body = sanitizeObject(req.body);
+  if (req.params && typeof req.params === 'object') req.params = sanitizeObject(req.params);
+  next();
+});
 app.use((req, _res, next) => {
   const header = req.headers.cookie;
   req.cookies = Object.fromEntries((header || '').split(';').filter(Boolean).map((part) => {
@@ -147,6 +186,7 @@ app.use(errorHandler);
 const start = async () => {
   validateStartupConfig();
   await connectDB();
+  await syncVaultKeysToEnv();
   await bootstrapAdmin();
   app.listen(PORT, () => console.log(`[PathSeeker] API listening on port ${PORT}.`));
 };

@@ -9,7 +9,16 @@ import {
   rejectStory,
   getAllFeedback,
   updateFeedbackStatus,
+  getServiceKeys,
+  upsertServiceKey,
+  deleteServiceKey,
 } from '../controllers/adminController.js';
+import {
+  getCareers,
+  createCareer,
+  updateCareer,
+  deleteCareer,
+} from '../controllers/careerController.js';
 import {
   createContent,
   getAllContent,
@@ -47,6 +56,19 @@ router.patch('/stories/:id/reject', rejectStory);
 // Feedback management
 router.get('/feedback', getAllFeedback);
 router.patch('/feedback/:id/status', updateFeedbackStatus);
+
+// Careers CRUD
+router.route('/careers')
+  .get(getCareers)
+  .post(createCareer);
+router.route('/careers/:id')
+  .put(updateCareer)
+  .delete(deleteCareer);
+
+// Encrypted API Key Vault (MongoDB AES-256-GCM)
+router.get('/keys', getServiceKeys);
+router.put('/keys/:service', upsertServiceKey);
+router.delete('/keys/:service', deleteServiceKey);
 
 export default router;
 

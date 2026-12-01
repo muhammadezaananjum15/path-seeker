@@ -5,7 +5,37 @@ import { useEffect, useState } from 'react';
 import { ASSESSMENT_QUESTIONS, PATHS, PathKey, QuizResult, scoreAssessment } from '../../lib/assessment';
 import { Recommendations } from './Recommendations';
 
+type RecommendedCareer = {
+  title: string;
+  fitReason: string;
+  salaryRange?: string;
+  demandLevel?: string;
+  keySkills?: string[];
+  firstProject?: string;
+};
+
+type RoadmapStep = {
+  phase: string;
+  focus: string;
+  action: string;
+};
+
+type EnrichedResult = QuizResult & {
+  guidance?: string;
+  guidanceProvider?: string;
+  recommendedCareers?: RecommendedCareer[];
+  roadmap?: RoadmapStep[];
+  assessmentId?: string;
+};
+
 const axes: PathKey[] = ['handsOn', 'research', 'creative', 'people', 'enterprise', 'systems'];
+
+const PROVIDER_LABELS: Record<string, string> = {
+  gemini: 'GEMINI AI',
+  'agent-platform': 'AGENT PLATFORM AI',
+  claude: 'CLAUDE AI',
+  rules: 'PATHSEEKER GUIDE',
+};
 
 function RadarMap({ scores, priorities }: { scores: Record<PathKey, number>; priorities: PathKey[] }) {
   const cx = 182; const cy = 163; const radius = 108;
@@ -29,7 +59,7 @@ function RadarMap({ scores, priorities }: { scores: Record<PathKey, number>; pri
 export function QuizExperience() {
   const [answers, setAnswers] = useState<number[]>([]);
   const [questionIndex, setQuestionIndex] = useState(0);
-  const [result, setResult] = useState<(QuizResult & { guidance?: string; guidanceProvider?: string; assessmentId?: string }) | null>(null);
+  const [result, setResult] = useState<EnrichedResult | null>(null);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
@@ -40,7 +70,7 @@ export function QuizExperience() {
     try {
       const stored = localStorage.getItem('pathseeker-assessment-v2');
       if (stored) {
-        const value = JSON.parse(stored) as { answers: number[]; result: QuizResult & { guidance?: string; guidanceProvider?: string; assessmentId?: string } };
+        const value = JSON.parse(stored) as { answers: number[]; result: EnrichedResult };
         if (Array.isArray(value.answers) && value.answers.length === ASSESSMENT_QUESTIONS.length) {
           setAnswers(value.answers);
           setResult(value.result);
@@ -54,7 +84,7 @@ export function QuizExperience() {
     const accessToken = sessionStorage.getItem('pathseeker_access_token');
     setHasSession(Boolean(accessToken));
     setSaving(true);
-    setSaveMessage(accessToken ? 'Generating your guidance and saving your map…' : 'Generating your personalized career guidance…');
+    setSaveMessage(accessToken ? 'Generating AI career guidance and saving your map…' : 'Generating your personalized AI career guidance…');
     try {
       const headers = new Headers({ 'Content-Type': 'application/json' });
       if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
@@ -63,12 +93,16 @@ export function QuizExperience() {
         headers,
         body: JSON.stringify({ answers: answerSet }),
       });
-      const data = await response.json() as { success?: boolean; message?: string; assessment?: { _id?: string; scores: Record<PathKey, number>; priorities: PathKey[]; guidance: string; guidanceProvider: string } };
+      const data = await response.json() as {
+        success?: boolean;
+        message?: string;
+        assessment?: EnrichedResult & { _id?: string };
+      };
       if (!response.ok || !data.assessment) throw new Error(data.message || 'The map could not be saved.');
-      const updated = { ...calculated, ...data.assessment, assessmentId: data.assessment._id };
+      const updated: EnrichedResult = { ...calculated, ...data.assessment, assessmentId: data.assessment._id };
       setResult(updated);
       localStorage.setItem('pathseeker-assessment-v2', JSON.stringify({ answers: answerSet, result: updated }));
-      setSaveMessage(data.assessment._id ? 'Your career map is saved to your PathSeeker account.' : 'Your personalized guidance is ready. Create an account to save this map to your profile.');
+      setSaveMessage(data.assessment._id ? 'Your career map and AI guidance are saved to your PathSeeker account.' : 'Your AI career guidance is ready. Create an account to save this map to your profile.');
     } catch (error) {
       setSaveMessage(error instanceof Error ? `${error.message} Your result remains saved in this browser.` : 'Your result remains saved in this browser.');
     } finally {
@@ -104,11 +138,74 @@ export function QuizExperience() {
 
   if (result) {
     const priorities = result.priorities;
+    const providerLabel = PROVIDER_LABELS[result.guidanceProvider || 'rules'] || 'PATHSEEKER AI';
     return <main className="quiz-results" id="your-map">
       <section className="result-intro"><div className="result-topline"><span className="eyebrow">YOUR PATHSEEKER MAP / 01</span><button type="button" onClick={restart}>RETAKE THE QUIZ ↗</button></div><p className="result-kicker">A useful pattern to explore — not a label to live up to.</p><h1>Your top three<br />ways into <span>work.</span></h1><p className="result-explainer">These priorities reflect what you said gives work meaning. They are starting points, not a prediction of what you can or cannot do.</p></section>
       <section className="result-visual"><div className="radar-wrap"><div className="radar-caption"><span className="eyebrow">INTEREST MAP / 06 DIMENSIONS</span><span>YOUR ANSWERS, MAPPED</span></div><RadarMap scores={result.scores} priorities={priorities} /></div><ol className="priority-list">{priorities.slice(0, 3).map((key, index) => <li key={key}><span className="priority-index">0{index + 1}</span><div><h2>{PATHS[key].label}</h2><p>{PATHS[key].note}</p></div><span className="priority-score">{result.scores[key]}<small>/100</small></span></li>)}</ol></section>
       <section className="result-directions"><span className="eyebrow">ROLES TO READ ABOUT</span><div>{priorities.slice(0, 3).flatMap((key) => PATH_ROLES_FOR_RESULT[key].slice(0, 2).map((role) => <Link href={`/careers?path=${key}`} key={role}>{role}<span>↗</span></Link>))}</div></section>
-      {result.guidance && <section className="result-guidance"><span className="eyebrow">A PERSONALIZED NEXT STEP / {result.guidanceProvider === 'gemini' ? 'GEMINI' : 'PATHSEEKER'}</span><p>{result.guidance}</p></section>}
+
+      {saving && !result.guidance && (
+        <section className="result-guidance">
+          <span className="eyebrow">GENERATING PERSONALIZED GUIDANCE…</span>
+          <p>Analyzing your six interest dimensions to recommend tailored careers and a 90-day action plan.</p>
+        </section>
+      )}
+
+      {result.guidance && (
+        <section className="result-guidance">
+          <span className="eyebrow">AI CAREER GUIDANCE / {providerLabel}</span>
+          <p>{result.guidance}</p>
+        </section>
+      )}
+
+      {Array.isArray(result.recommendedCareers) && result.recommendedCareers.length > 0 && (
+        <section className="result-careers">
+          <div className="result-careers-head">
+            <span className="eyebrow">TAILORED CAREER MATCHES / POWERED BY {providerLabel}</span>
+            <h2>Careers that fit your <span>pattern.</span></h2>
+          </div>
+          <div className="result-career-grid">
+            {result.recommendedCareers.map((career, idx) => (
+              <article className="result-career-card" key={career.title}>
+                <div className="result-career-meta">
+                  <span>0{idx + 1}</span>
+                  {career.demandLevel && <span className="career-demand">{career.demandLevel}</span>}
+                </div>
+                <h3>{career.title}</h3>
+                {career.salaryRange && <div className="career-salary">{career.salaryRange}</div>}
+                <p>{career.fitReason}</p>
+                {Array.isArray(career.keySkills) && career.keySkills.length > 0 && (
+                  <div className="career-skill-list">
+                    {career.keySkills.map((skill) => <span key={skill}>{skill}</span>)}
+                  </div>
+                )}
+                {career.firstProject && (
+                  <div className="career-starter">
+                    <strong>7-DAY STARTER PROJECT</strong>
+                    <span>{career.firstProject}</span>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {Array.isArray(result.roadmap) && result.roadmap.length > 0 && (
+        <section className="result-roadmap">
+          <span className="eyebrow">YOUR 90-DAY ACTION ROADMAP</span>
+          <div className="roadmap-grid">
+            {result.roadmap.map((step) => (
+              <article key={step.phase}>
+                <span>{step.phase}</span>
+                <h3>{step.focus}</h3>
+                <p>{step.action}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="result-reflection"><div><span className="section-number">HOW TO READ YOUR MAP</span><h2>A useful signal,<br/>not a score of your potential.</h2><p>Each dimension is scaled against the answers in this check-in. The ranking shows which kinds of contribution came through most strongly in your choices; it does not measure your ability, experience, or chances of getting hired.</p></div><ol><li><span>01</span>Read your top three themes and notice which one feels familiar.</li><li><span>02</span>Open a role that draws on that kind of work and check the actual tasks.</li><li><span>03</span>Pick one small project or skill to explore before making a larger decision.</li></ol></section>
       <section className="results-feed"><div className="results-feed-heading"><span className="eyebrow">A LITTLE CONTEXT FOR YOUR NEXT STEP</span><h2>Real openings.<br /><span>Useful perspectives.</span></h2><p>Fresh roles and articles picked for the interests you named.</p></div><Recommendations priorities={priorities.slice(0, 3)} /></section>
       <section className="result-save"><p>Want to keep this map as your path evolves?</p>{result.assessmentId ? <span className="result-local-note">SAVED TO YOUR ACCOUNT</span> : hasSession ? <button type="button" disabled={saving} onClick={() => void saveAssessment(answers, result)}>{saving ? 'SAVING…' : 'Save to account ↗'}</button> : <Link href="/register?next=account">Create an account <span>↗</span></Link>}<span className="result-local-note">{saveMessage || 'Your current result is saved in this browser.'}</span></section>

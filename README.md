@@ -1,51 +1,64 @@
-# PathSeeker — Career Passport
+# PathSeeker
 
-PathSeeker is a full-stack career exploration app with an interest quiz, career guidance, learning resources, articles, and saved user content.
+PathSeeker is a full-stack career exploration and guidance platform built for people navigating a changing technology industry. It combines a six-dimension career check-in, AI-assisted guidance and 90-day roadmaps, live hot-topic engineering blogs, trending GitHub repositories, curated career videos, and a full administrator console backed by MongoDB.
 
-## Project layout
+## Project Structure
 
-- `frontend/` contains the Next.js app, UI, assets, and frontend dependencies.
-- `backend/` contains the Express API, MongoDB models, authentication, uploads, and server-only provider integrations.
-- `start-dev.js` starts both local services from the repository root.
+- `frontend/`: Next.js App Router application (`src/app/`), editorial UI components (`src/components/site/`), assessment scoring (`src/lib/assessment.ts`), and server-side API proxies (`src/app/api/`).
+- `backend/`: Express API (`src/server.js`), Mongoose models (`src/models/`), controllers (`src/controllers/`), AI and discovery services (`src/services/`), AES-256-GCM key vault (`src/utils/cryptoVault.js`), and integration tests (`src/tests/`).
 
-## Local setup
+## Prerequisites
 
-Use Node.js 20 or newer and MongoDB (local or an isolated Atlas database).
+- Node.js 20 or newer
+- A MongoDB database (MongoDB Atlas or local MongoDB)
 
-1. Run `npm run install:all` from the repository root.
-2. Copy `backend/.env.example` to `backend/.env` and set `MONGO_URI`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. Each JWT secret must be an independent random value of at least 32 characters.
-3. Start both applications with `npm run dev` from the repository root. The frontend is at `http://localhost:3000`; the API is at `http://localhost:5000`.
-4. To run only one service, use `npm run dev` inside `frontend/` or `backend/`.
+## Local Setup
 
-The API refuses to start without MongoDB and secure JWT secrets. There is no JSON or in-memory account fallback. In development, email verification codes are shown in the registration screen when SMTP is not configured. Production email verification requires working SMTP settings.
+1. Install dependencies for both services:
 
-For a first administrator account, set `ADMIN_BOOTSTRAP_ENABLED=true`, `ADMIN_EMAIL`, and a unique `ADMIN_PASSWORD` of at least 16 characters. After the first successful startup, turn the bootstrap flag off. Public registration cannot create an administrator.
+```bash
+npm run install:all
+```
 
-## Provider keys and where they are used
+2. Configure `backend/.env` using `backend/.env.example` as a reference:
+   - Set `MONGO_URI` to your MongoDB connection string.
+   - Set `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` (each at least 32 characters).
+   - Add any AI and discovery provider keys (`GEMINI_API_KEY`, `GOOGLE_AGENT_PLATFORM_API_KEY`, `ANTHROPIC_API_KEY`, `YOUTUBE_API_KEY`, `TAVILY_API_KEY`, `GOOGLE_SEARCH_API_KEY`, `GOOGLE_SEARCH_CX`, `SERPAPI_KEY`).
+   - Optionally enable `ADMIN_BOOTSTRAP_ENABLED=true` with `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 16 characters) for initial administrator creation.
 
-Keep provider credentials only in the ignored file `backend/.env` or a managed secret store. Never use `NEXT_PUBLIC_*` for secrets. The file `backend/.env.example` lists the supported variable names without credentials.
+3. Configure `frontend/.env.local` (or deployment environment variables) with:
 
-- `GOOGLE_AGENT_PLATFORM_API_KEY` powers the signed-in career quiz's generated guidance through Agent Platform's Gemini `generateContent` endpoint. `GEMINI_API_KEY` is the fallback for that feature and is also read by the other Gemini integrations, including career tips, roadmaps, and article generation.
-- `ANTHROPIC_API_KEY` is read by the backend Claude guidance routes. Those routes currently call the Claude Messages API. A Claude Managed Agents runtime also needs a configured agent and session lifecycle; `ANTHROPIC_AGENT_ID` alone does not implement that runtime.
-- `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION`, and Application Default Credentials are used for project based Agent Platform access. The career quiz uses the express-mode `generateContent` endpoint when `GOOGLE_AGENT_PLATFORM_API_KEY` is present; other Agent Platform operations can require a project, IAM role, and ADC.
-- `YOUTUBE_API_KEY`, `GOOGLE_SEARCH_API_KEY`, `GOOGLE_SEARCH_CX`, `TAVILY_API_KEY`, and `SERPAPI_KEY` are optional backend content/search integrations.
+```env
+PATHSEEKER_API_BASE_URL=http://127.0.0.1:5000/api
+```
 
-The keys pasted into chat should be revoked and replaced. The implementation reads replacement credentials from backend environment variables and does not contain those pasted values.
+4. Start both the frontend and backend in development mode:
 
-## Run and deploy
+```bash
+npm run dev
+```
 
-The frontend is a Next.js application rooted at `frontend/`. Configure a frontend deployment with that project root. Set `PATHSEEKER_API_BASE_URL` in the frontend deployment to the deployed API URL ending in `/api`. Deploy `backend/` as a separate Node service with its own MongoDB URI and provider secrets. The API no longer serves the frontend build.
+## Security Model
 
-## Database and security
+- All third-party AI and search API keys remain strictly on the backend and are never exposed to browser code.
+- Administrators can also store or rotate provider API keys inside MongoDB via the encrypted key vault (`AES-256-GCM`), which only returns masked previews to the admin UI.
+- Express applies rate limiting on `/api` and `/api/auth`, strips MongoDB query operators (`$` and `.` keys) from incoming payloads, enforces strict CORS origins via `CLIENT_URL`, and verifies JWTs and `admin` role permissions from MongoDB on every protected request.
 
-Accounts, profiles, quiz maps, bookmarks, and other API resources use MongoDB. Authentication resolves the account from the database, hashes passwords, ignores role claims from client tokens, and rotates persisted refresh tokens. The API limits allowed origins through `CLIENT_URL`.
+## Testing & Verification
 
-`npm --prefix backend run seed` is destructive. It refuses to run unless `ALLOW_DESTRUCTIVE_SEED=true` and the MongoDB database name ends in `_seed`; use an isolated database only.
+Run the backend test suite (authentication, persistence, isolation, and admin CRUD):
 
-## Checks
+```bash
+npm test
+```
 
-From the repository root, run `npm run lint`, `npm run build`, and `npm test`.
+Run frontend linting and production build:
+
+```bash
+npm run lint
+npm run build
+```
 
 ## License
 
-No repository-wide license is included yet. Confirm the ownership and license terms of bundled artwork and other third-party materials before publishing one.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

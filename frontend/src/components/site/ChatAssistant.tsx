@@ -7,9 +7,9 @@ import { ArrowUp, Bot, MessageCircle, RotateCcw, X } from 'lucide-react';
 type Message = { role: 'user' | 'model'; text: string; welcome?: boolean };
 
 const starters = [
-  'How does the career check-in work?',
-  'What happens after I finish the quiz?',
-  'How is AI changing tech careers?',
+  'Which tech career fits me best?',
+  'How do I build a 90-day AI & dev roadmap?',
+  'What GitHub projects impress hiring managers?',
 ];
 
 function inlineText(text: string) {

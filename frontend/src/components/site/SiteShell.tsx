@@ -49,7 +49,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       for (const entry of entries) {
         if (entry.isIntersecting) {
           (entry.target as HTMLElement).classList.add('is-in');
-          revealObserver.unobserve(entry.target);
+          revealObserver?.unobserve(entry.target);
         }
       }
     }, { threshold: 0.1, rootMargin: '0px 0px -35px 0px' }) : null;

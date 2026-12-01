@@ -11,7 +11,99 @@ import { PageActivity } from '../models/PageActivity.js';
 import { LinkClick } from '../models/LinkClick.js';
 import { QuizAttempt } from '../models/QuizAttempt.js';
 import { Content } from '../models/Content.js';
+import { ServiceKey } from '../models/ServiceKey.js';
 import { getCache, setCache } from '../utils/cache.js';
+import { decryptSecret, encryptSecret, maskSecret } from '../utils/cryptoVault.js';
+
+const MANAGED_SERVICES = [
+  'GEMINI_API_KEY',
+  'GOOGLE_AGENT_PLATFORM_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'YOUTUBE_API_KEY',
+  'GOOGLE_SEARCH_API_KEY',
+  'TAVILY_API_KEY',
+  'SERPAPI_KEY',
+];
+
+export const syncVaultKeysToEnv = async () => {
+  try {
+    const records = await ServiceKey.find().lean();
+    for (const record of records) {
+      const value = decryptSecret(record.encryptedValue);
+      if (value) process.env[record.service] = value;
+    }
+  } catch {
+    // Non-blocking if vault is empty or key material differs
+  }
+};
+
+export const getServiceKeys = async (_req, res, next) => {
+  try {
+    const dbKeys = await ServiceKey.find().lean();
+    const dbMap = new Map(dbKeys.map((item) => [item.service, item]));
+    const keys = MANAGED_SERVICES.map((service) => {
+      const dbEntry = dbMap.get(service);
+      const envValue = process.env[service];
+      const hasEnv = Boolean(envValue && !envValue.includes('your_') && !envValue.includes('YOUR_'));
+      return {
+        service,
+        source: dbEntry ? 'database' : hasEnv ? 'env' : 'unset',
+        configured: Boolean(dbEntry || hasEnv),
+        maskedPreview: dbEntry ? dbEntry.maskedPreview : hasEnv ? maskSecret(envValue) : '',
+        updatedAt: dbEntry?.updatedAt || null,
+      };
+    });
+    res.json({ success: true, keys });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const upsertServiceKey = async (req, res, next) => {
+  try {
+    const { service } = req.params;
+    const rawValue = typeof req.body?.value === 'string' ? req.body.value.trim() : '';
+    if (!MANAGED_SERVICES.includes(service)) {
+      return res.status(400).json({ success: false, message: 'Unsupported service key name.' });
+    }
+    if (!rawValue || rawValue.length < 12) {
+      return res.status(400).json({ success: false, message: 'Provide a valid API key value.' });
+    }
+    const encryptedValue = encryptSecret(rawValue);
+    const maskedPreview = maskSecret(rawValue);
+    const record = await ServiceKey.findOneAndUpdate(
+      { service },
+      { service, encryptedValue, maskedPreview, updatedBy: req.user._id },
+      { upsert: true, new: true, runValidators: true },
+    );
+    process.env[service] = rawValue;
+    res.json({
+      success: true,
+      key: {
+        service: record.service,
+        source: 'database',
+        configured: true,
+        maskedPreview: record.maskedPreview,
+        updatedAt: record.updatedAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteServiceKey = async (req, res, next) => {
+  try {
+    const { service } = req.params;
+    if (!MANAGED_SERVICES.includes(service)) {
+      return res.status(400).json({ success: false, message: 'Unsupported service key name.' });
+    }
+    await ServiceKey.findOneAndDelete({ service });
+    res.json({ success: true, message: `Removed ${service} override from database.` });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const getAnalyticsOverview = async (req, res, next) => {
   try {

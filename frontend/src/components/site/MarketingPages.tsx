@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PathKey } from '../../lib/assessment';
+import { HotTopicsAndRepos } from './HotTopicsAndRepos';
 import { Recommendations } from './Recommendations';
 import { VideoFeed } from './VideoFeed';
 
@@ -137,9 +138,10 @@ export function CareersPage({ initialPath }: { initialPath?: PathKey }) {
 
 export function BlogsPage() {
   return <main className="blogs-page">
-    <section className="page-lead" data-section="direction"><div className="page-lead-meta"><span>PATHSEEKER / FIELD NOTES</span><span>IDEAS FOR THE IN-BETWEEN</span></div><h1>Read around<br/>the <span>change.</span></h1><p>Practical writing for people making decisions while the picture is still changing. Explore the work, notice what matters to you, and take one idea back to your own next step.</p></section>
+    <section className="page-lead" data-section="direction"><div className="page-lead-meta"><span>PATHSEEKER / FIELD NOTES &amp; RADAR</span><span>ESSAYS · HOT TOPICS · GITHUB</span></div><h1>Read around<br/>the <span>change.</span></h1><p>PathSeeker essays, live hot-topic articles across AI and engineering, and the fastest-growing open-source GitHub repositories right now.</p></section>
     <section className="essay-index"><div className="essay-index-intro"><span className="section-number">PATHSEEKER ESSAYS / {String(articles.length).padStart(2, '0')}</span><h2>Stories for the<br/>questions people actually ask.</h2><p>These notes are here to help you think, not to predict what you should become. Read the one that fits your current question, then use it to choose something concrete to explore.</p></div><div className="essay-list">{articles.map((article, index) => <Link href={`/blogs/${article.slug}`} key={article.slug} className="essay-row"><span>{String(index + 1).padStart(2, '0')} / {article.section.split('/ ')[1]}</span><div><h2>{article.title}</h2><p>{article.dek}</p></div><span className="essay-time">{article.minutes}</span><Arrow/></Link>)}</div></section>
-    <section className="reading-practice"><span className="section-number">HOW TO USE A FIELD NOTE</span><div><h2>Read with one question in mind.</h2><p>As you read, notice which detail changes how you see the work. Is there a task you want to understand better? A skill you want to practise? A person you could ask about their experience?</p><p>Write down that question and give it a small next step. You could browse a current role, try a short exercise, or compare the idea with what a real team is doing. That is how a useful article becomes part of your own research.</p></div></section>
+    <HotTopicsAndRepos/>
+    <section className="reading-practice"><span className="section-number">HOW TO USE A FIELD NOTE</span><div><h2>Read with one question in mind.</h2><p>As you read, notice which detail changes how you see the work. Is there a task you want to understand better? A skill you want to practise? A repository you could clone and inspect?</p><p>Write down that question and give it a small next step. You could browse a current role, try a short exercise, or compare the idea with what a real team is doing. That is how a useful article becomes part of your own research.</p></div></section>
     <section className="external-reading"><div><span className="section-number">FROM THE WIDER COMMUNITY</span><h2>Other people<br/>are thinking about it, too.</h2><p>Current writing from developers, designers, educators, and technology workers. These external articles are selected around the themes you are exploring; the author’s page is the source for each post.</p></div><Recommendations priorities={['research', 'creative', 'people']} show="articles"/></section>
   </main>;
 }

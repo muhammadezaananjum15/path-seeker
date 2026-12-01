@@ -1,7 +1,7 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { ChatLog } from '../models/ChatLog.js';
 import { Profile } from '../models/Profile.js';
 import { Career } from '../models/Career.js';
+import { generateText, getConfiguredProviders } from '../services/aiClient.js';
 
 // ─── PathSeeker System Prompt Builder ──────────────────────────────────────────
 const buildSystemPrompt = ({ userName, userRole, careers, profileBio, profileSkills }) => {
@@ -56,41 +56,30 @@ export const askWebsite = async (req, res) => {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!message) return res.status(400).json({ success: false, message: 'Write a question to get started.' });
   if (message.length > 2000) return res.status(413).json({ success: false, message: 'Please keep each question under 2,000 characters.' });
-  if (!process.env.GEMINI_API_KEY) return res.status(503).json({ success: false, message: 'The PathSeeker assistant is not configured yet.' });
 
-  const history = Array.isArray(req.body?.history)
-    ? req.body.history.slice(-10).flatMap((item) => {
-        if (!item || !['user', 'model'].includes(item.role) || typeof item.text !== 'string') return [];
-        const text = item.text.trim().slice(0, 2000);
-        return text ? [{ role: item.role, parts: [{ text }] }] : [];
-      })
-    : [];
+  const providers = getConfiguredProviders();
+  if (!providers.gemini && !providers.agentPlatform && !providers.claude) {
+    return res.status(503).json({ success: false, message: 'The PathSeeker assistant is not configured yet.' });
+  }
+
+  const history = Array.isArray(req.body?.history) ? req.body.history.slice(-10) : [];
 
   try {
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-    let answer = '';
-    let lastError;
-    for (const modelName of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash']) {
-      try {
-        const model = genAI.getGenerativeModel({
-          model: modelName,
-          systemInstruction: websiteAssistantPrompt,
-          generationConfig: { maxOutputTokens: 900, temperature: 0.65 },
-        });
-        const result = history.length
-          ? await model.startChat({ history }).sendMessage(message)
-          : await model.generateContent(message);
-        answer = result.response.text().trim();
-        if (answer) break;
-      } catch (error) {
-        lastError = error;
-      }
+    const result = await generateText({
+      prompt: message,
+      systemInstruction: websiteAssistantPrompt,
+      history,
+      maxOutputTokens: 900,
+      temperature: 0.65,
+    });
+
+    if (!result?.text) {
+      return res.status(502).json({
+        success: false,
+        message: 'I could not reach the assistant just now. Try again in a moment, or explore the quiz and field notes.',
+      });
     }
-    if (!answer) {
-      console.warn('[PathSeeker public assistant] All configured Gemini models failed.', lastError?.message || 'Empty response');
-      return res.status(502).json({ success: false, message: 'I could not reach the assistant just now. Try again in a moment, or explore the quiz and field notes.' });
-    }
-    return res.json({ success: true, response: answer });
+    return res.json({ success: true, response: result.text, provider: result.provider });
   } catch (error) {
     console.error('[PathSeeker public assistant error]', error.message);
     return res.status(502).json({ success: false, message: 'The assistant had trouble answering that. Please try once more.' });
@@ -105,10 +94,11 @@ export const sendMessage = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Message text is required.' });
     }
 
-    if (!process.env.GEMINI_API_KEY) {
+    const providers = getConfiguredProviders();
+    if (!providers.gemini && !providers.agentPlatform && !providers.claude) {
       return res.status(503).json({
         success: false,
-        message: 'AI service is not configured. Please add GEMINI_API_KEY to your environment.',
+        message: 'AI service is not configured. Please add an AI API key to your environment.',
       });
     }
 
@@ -149,44 +139,23 @@ export const sendMessage = async (req, res, next) => {
     // ── Save user message ────────────────────────────────────────────────────
     chatLog.messages.push({ role: 'user', text: message });
 
-    // ── Build conversation history for Gemini ────────────────────────────────
+    // ── Build conversation history ───────────────────────────────────────────
     const recentMessages = chatLog.messages.slice(-12); // last 6 turns
     const history = recentMessages.slice(0, -1).map(m => ({
       role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: m.text }],
+      text: m.text,
     }));
 
-    // ── Call Gemini API ──────────────────────────────────────────────────────
+    // ── Call unified AI client (Agent Platform / Gemini / Claude) ─────────────
     const systemPrompt = buildSystemPrompt({ userName, userRole, careers: topCareers, profileBio, profileSkills });
-    let aiResponseText = '';
-
-    const candidateModels = ['gemini-1.5-flash', 'gemini-1.5-flash-8b', 'gemini-pro'];
-
-    for (const modelName of candidateModels) {
-      try {
-        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({
-          model: modelName,
-          systemInstruction: systemPrompt,
-        });
-
-        let result;
-        if (history.length > 0) {
-          // Multi-turn conversation
-          const chat = model.startChat({ history });
-          result = await chat.sendMessage(message);
-        } else {
-          result = await model.generateContent(message);
-        }
-
-        const response = await result.response;
-        aiResponseText = response.text();
-
-        if (aiResponseText && aiResponseText.trim()) break;
-      } catch (modelErr) {
-        // Try next model
-      }
-    }
+    const aiResult = await generateText({
+      prompt: message,
+      systemInstruction: systemPrompt,
+      history,
+      maxOutputTokens: 1000,
+      temperature: 0.65,
+    });
+    let aiResponseText = aiResult?.text || '';
 
     if (!aiResponseText || !aiResponseText.trim()) {
       aiResponseText = `### PathSeeker AI is temporarily unavailable 🔧\n\nI'm experiencing a brief service interruption. Please try again in a moment.\n\nIn the meantime, you can:\n- **Explore Career Paths**: Browse our comprehensive roadmaps at [/careers](/careers)\n- **Take the Assessment Quiz**: Get instant recommendations at [/quiz](/quiz)\n- **Download Resources**: Access free ATS resume templates at [/resources](/resources)`;
