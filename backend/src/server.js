@@ -8,8 +8,10 @@ import rateLimit from 'express-rate-limit';
 import { connectDB } from './config/db.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import { User } from './models/User.js';
 import { syncVaultKeysToEnv } from './controllers/adminController.js';
+import { getCareerVideos, getHotTopicBlogs, getTrendingGithubRepos } from './services/discoveryService.js';
 
 // ─── Route Imports ────────────────────────────────────────────────────────────
 import authRoutes from './routes/authRoutes.js';
@@ -146,6 +148,41 @@ app.use(express.text({ type: ['text/plain', 'application/json'] }));
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Ensure DB connection in serverless environments (e.g. Vercel Express)
+let initPromise = null;
+app.use(async (req, _res, next) => {
+  if (req.path === '/api/health' || mongoose.connection.readyState === 1) return next();
+  try {
+    if (!initPromise) {
+      initPromise = (async () => {
+        validateStartupConfig();
+        await connectDB();
+        await syncVaultKeysToEnv();
+        await bootstrapAdmin();
+      })();
+    }
+    await initPromise;
+  } catch (err) {
+    initPromise = null;
+    return next(err);
+  }
+  return next();
+});
+
+// Direct Next.js-compatible discovery endpoints for Vercel /api/(.*) rewrites
+app.get('/api/discovery', async (req, res) => {
+  const type = req.query.type === 'repos' ? 'repos' : 'blogs';
+  const topic = typeof req.query.topic === 'string' ? req.query.topic : 'all';
+  const payload = type === 'repos' ? await getTrendingGithubRepos(topic) : await getHotTopicBlogs(topic);
+  res.json(payload);
+});
+
+app.get('/api/media', async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
+  const category = typeof req.query.category === 'string' ? req.query.category : 'All';
+  res.json(await getCareerVideos(q, category));
+});
+
 // ─── Health Check ─────────────────────────────────────────────────────────────
 app.get('/api/health', (_req, res) => {
   res.json({
@@ -199,3 +236,4 @@ if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === imp
 }
 
 export { app, start };
+export default app;

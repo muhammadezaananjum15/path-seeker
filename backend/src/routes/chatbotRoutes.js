@@ -14,6 +14,7 @@ const publicAssistantLimit = rateLimit({
 });
 
 // The public site helper is available before sign-in. Its requests are limited per IP.
+router.post('/', publicAssistantLimit, askWebsite);
 router.post('/ask', publicAssistantLimit, askWebsite);
 
 router.use(authMiddleware);
