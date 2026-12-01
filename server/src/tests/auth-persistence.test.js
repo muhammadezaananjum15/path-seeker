@@ -149,6 +149,12 @@ test('persists owned profile, assessment, bookmarks, and notes', async () => {
     options: [{ label: 'Analyze information', value: 'Data Analyst', scoreMap: { technology: 3, business: 2 } }],
   });
   quizQuestionId = String(question._id);
+  const emptyAssessment = await request('/api/quiz/submit', {
+    method: 'POST', token: tokens.student, body: JSON.stringify({ answers: [] }),
+  });
+  assert.equal(emptyAssessment.response.status, 400);
+  assert.equal(await QuizResult.countDocuments({ userId: student._id }), 0);
+
   const assessment = await request('/api/quiz/submit', {
     method: 'POST', token: tokens.student,
     body: JSON.stringify({ answers: [{ questionId: quizQuestionId, selectedValues: ['Data Analyst'] }] }),
