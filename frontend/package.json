@@ -9,9 +9,6 @@
     "build": "next build --webpack",
     "start": "next start",
     "client": "next dev --webpack",
-    "server": "cd server && npm run dev",
-    "postinstall": "cd server && npm install",
-    "preview": "vite preview --host 0.0.0.0 --port 5173",
     "lint": "oxlint"
   },
   "dependencies": {
