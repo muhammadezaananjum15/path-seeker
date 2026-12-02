@@ -42,26 +42,41 @@ type AssessmentDoc = {
 const globalCache = globalThis as unknown as {
   __pathseekerConn?: Promise<typeof mongoose>;
   __pathseekerAdminBootstrapped?: boolean;
+  __pathseekerDbFailure?: 'missing_uri' | 'connection_failed';
 };
 
 async function ensureDb(): Promise<boolean> {
-  const uri = process.env.MONGO_URI || process.env.MONGODB_URI || process.env.DATABASE_URL;
-  if (!uri) return false;
+  const uri = process.env.MONGO_URI || process.env.MONGODB_URI || process.env.MONGO_URL || process.env.DATABASE_URL;
+  if (!uri) {
+    globalCache.__pathseekerDbFailure = 'missing_uri';
+    return false;
+  }
 
   if (mongoose.connection.readyState === 1) return true;
   if (!globalCache.__pathseekerConn) {
     globalCache.__pathseekerConn = mongoose.connect(uri, {
-      serverSelectionTimeoutMS: 8000,
-      connectTimeoutMS: 8000,
+      serverSelectionTimeoutMS: 6000,
+      connectTimeoutMS: 6000,
     });
   }
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await globalCache.__pathseekerConn;
+    await Promise.race([
+      globalCache.__pathseekerConn,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('MongoDB connection timed out.')), 8000);
+      }),
+    ]);
     await bootstrapAdminIfEnabled();
+    globalCache.__pathseekerDbFailure = undefined;
     return true;
   } catch {
+    globalCache.__pathseekerDbFailure = 'connection_failed';
     globalCache.__pathseekerConn = undefined;
+    if (mongoose.connection.readyState === 2) void mongoose.disconnect().catch(() => undefined);
     return false;
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
 
@@ -124,27 +139,36 @@ async function bootstrapAdminIfEnabled() {
   });
 }
 
-function accessSecret() {
-  return process.env.JWT_ACCESS_SECRET || 'pathseeker_serverless_access_secret_fallback_2026';
+function jwtSecret(name: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET') {
+  const secret = process.env[name]?.trim();
+  if (!secret || secret.length < 32) {
+    throw new Error(`${name} must be configured with at least 32 characters.`);
+  }
+  return secret;
 }
 
-function refreshSecret() {
-  return process.env.JWT_REFRESH_SECRET || 'pathseeker_serverless_refresh_secret_fallback_2026';
+function authConfigurationError() {
+  return (['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'] as const).find((name) => {
+    const secret = process.env[name]?.trim();
+    return !secret || secret.length < 32;
+  });
 }
 
 function signTokens(userId: string) {
   return {
-    accessToken: jwt.sign({ id: userId }, accessSecret(), { expiresIn: '15m' }),
-    refreshToken: jwt.sign({ id: userId }, refreshSecret(), { expiresIn: '7d' }),
+    accessToken: jwt.sign({ id: userId }, jwtSecret('JWT_ACCESS_SECRET'), { algorithm: 'HS256', expiresIn: '15m' }),
+    refreshToken: jwt.sign({ id: userId }, jwtSecret('JWT_REFRESH_SECRET'), { algorithm: 'HS256', expiresIn: '7d' }),
   };
 }
 
 async function authenticateRequest(request: NextRequest): Promise<UserDoc | null> {
   const auth = request.headers.get('authorization');
-  const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const token = auth?.startsWith('Bearer ')
+    ? auth.slice(7).trim()
+    : request.cookies.get('accessToken')?.value || '';
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, accessSecret()) as { id?: string };
+    const decoded = jwt.verify(token, jwtSecret('JWT_ACCESS_SECRET'), { algorithms: ['HS256'] }) as { id?: string };
     if (!decoded.id) return null;
     const User = getUserModel();
     const user = await User.findById(decoded.id);
@@ -156,12 +180,23 @@ async function authenticateRequest(request: NextRequest): Promise<UserDoc | null
 }
 
 export async function handleAuthDirect(request: NextRequest, action: string): Promise<Response> {
+  const missingSecret = authConfigurationError();
+  if (missingSecret) {
+    return Response.json(
+      { success: false, message: `${missingSecret} must be configured with at least 32 characters.` },
+      { status: 503 },
+    );
+  }
+
   const connected = await ensureDb();
   if (!connected) {
+    const message = globalCache.__pathseekerDbFailure === 'missing_uri'
+      ? 'Database is not configured. Set MONGO_URI in the Next.js server environment.'
+      : 'The database could not be reached. Check the MongoDB URI, Atlas network access, and DNS connectivity.';
     return Response.json(
       {
         success: false,
-        message: 'Database is not configured. Set MONGO_URI (or PATHSEEKER_API_BASE_URL) in your environment variables.',
+        message,
       },
       { status: 503 },
     );
@@ -180,32 +215,40 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
       ? (String(body.role) as UserDoc['role'])
       : 'student';
 
-    if (!name || !email || password.length < 8) {
-      return Response.json({ success: false, message: 'Provide name, valid email, and a password of at least 8 characters.' }, { status: 400 });
+    if (!name || name.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12 || password.length > 128) {
+      return Response.json({ success: false, message: 'Provide a valid name and email, and a password between 12 and 128 characters.' }, { status: 400 });
     }
     if (await User.findOne({ email })) {
       return Response.json({ success: false, message: 'An account with that email already exists.' }, { status: 409 });
     }
 
     const otp = String(crypto.randomInt(100000, 999999));
-    await User.create({
-      name,
-      email,
-      passwordHash: await bcrypt.hash(password, 10),
-      role,
-      isVerified: false,
-      otpCode: await bcrypt.hash(otp, 8),
-      otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
-    });
+    try {
+      await User.create({
+        name,
+        email,
+        passwordHash: await bcrypt.hash(password, 10),
+        role,
+        isVerified: false,
+        otpCode: await bcrypt.hash(otp, 8),
+        otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      });
+    } catch (error) {
+      if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
+        return Response.json(
+          { success: false, message: 'An account with that email already exists. Sign in or reset your password.' },
+          { status: 409 },
+        );
+      }
+      throw error;
+    }
 
-    return Response.json(
-      {
-        success: true,
-        message: 'Account created! Enter the verification code below to activate your account.',
-        otp,
-      },
-      { status: 201 },
-    );
+    const result: { success: boolean; message: string; otp?: string } = {
+      success: true,
+      message: 'Account created! Enter the verification code below to activate your account.',
+    };
+    if (process.env.NODE_ENV !== 'production') result.otp = otp;
+    return Response.json(result, { status: 201 });
   }
 
   if (action === 'verify-otp') {
@@ -228,6 +271,7 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
     return Response.json({
       success: true,
       accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
     });
   }
@@ -240,7 +284,11 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
     user.otpCode = await bcrypt.hash(otp, 8);
     user.otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
-    return Response.json({ success: true, message: 'New verification code generated.', otp });
+    return Response.json({
+      success: true,
+      message: 'New verification code generated.',
+      ...(process.env.NODE_ENV !== 'production' ? { otp } : {}),
+    });
   }
 
   if (action === 'login') {
@@ -262,8 +310,30 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
     return Response.json({
       success: true,
       accessToken: tokens.accessToken,
+      refreshToken: tokens.refreshToken,
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
     });
+  }
+
+  if (action === 'refresh') {
+    const refreshToken = request.cookies.get('refreshToken')?.value || (typeof body.refreshToken === 'string' ? body.refreshToken : '');
+    if (!refreshToken) return Response.json({ success: false, message: 'Refresh token required.' }, { status: 401 });
+
+    try {
+      const decoded = jwt.verify(refreshToken, jwtSecret('JWT_REFRESH_SECRET'), { algorithms: ['HS256'] }) as { id?: string };
+      if (!decoded.id) throw new Error('Invalid refresh token.');
+      const user = await User.findById(decoded.id).select('+refreshTokenHash');
+      if (!user?.refreshTokenHash || user.isBanned || !(await bcrypt.compare(refreshToken, user.refreshTokenHash))) {
+        return Response.json({ success: false, message: 'Invalid refresh token.' }, { status: 401 });
+      }
+
+      const tokens = signTokens(String(user._id));
+      user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+      await user.save();
+      return Response.json({ success: true, ...tokens });
+    } catch {
+      return Response.json({ success: false, message: 'Invalid or expired refresh token.' }, { status: 401 });
+    }
   }
 
   if (action === 'me') {
@@ -273,6 +343,13 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
   }
 
   if (action === 'logout') {
+    const user = await authenticateRequest(request);
+    if (!user) return Response.json({ success: false, message: 'Unauthorized.' }, { status: 401 });
+    const storedUser = await User.findById(user._id).select('+refreshTokenHash');
+    if (storedUser) {
+      storedUser.refreshTokenHash = null;
+      await storedUser.save();
+    }
     return Response.json({ success: true, message: 'Signed out.' });
   }
 
@@ -290,6 +367,10 @@ export async function handleCareerPathDirect(request: NextRequest, id?: string):
     const guidance = `Your answers lean strongly toward ${topLabel}. Explore roles that blend your top three themes and test one small project this week to gather real-world evidence.`;
 
     const connected = await ensureDb();
+    const hasSession = request.cookies.has('accessToken') || Boolean(request.headers.get('authorization')?.startsWith('Bearer '));
+    if (!connected && hasSession) {
+      return Response.json({ success: false, message: 'Database unavailable; your career map was not saved.' }, { status: 503 });
+    }
     const user = connected ? await authenticateRequest(request) : null;
     if (!user) {
       return Response.json({ success: true, assessment: { ...calculated, guidance, guidanceProvider: 'rules' } });

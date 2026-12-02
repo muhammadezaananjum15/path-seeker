@@ -8,10 +8,8 @@ import { PATHS, PathKey } from '../../lib/assessment';
 type AuthUser = { id: string; name: string; email: string; role?: string; isVerified?: boolean };
 type SavedCareerMap = { _id: string; title: string; reflection: string; priorities: PathKey[]; createdAt: string };
 
-function saveSession(user: AuthUser, accessToken?: string, refreshToken?: string) {
-  if (accessToken) sessionStorage.setItem('pathseeker_access_token', accessToken);
-  if (refreshToken) sessionStorage.setItem('pathseeker_refresh_token', refreshToken);
-  const account = { name: user.name, email: user.email };
+function saveSession(user: AuthUser) {
+  const account = { name: user.name, email: user.email, role: user.role };
   sessionStorage.setItem('pathseeker_account', JSON.stringify(account));
   window.dispatchEvent(new CustomEvent('pathseeker:account', { detail: account }));
 }
@@ -40,7 +38,12 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
           ? { name, email, password, role: 'student' }
           : { email, password };
       const response = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const data = await response.json() as { success?: boolean; message?: string; otp?: string; user?: AuthUser; accessToken?: string; refreshToken?: string };
+      let data: { success?: boolean; message?: string; otp?: string; user?: AuthUser };
+      try {
+        data = await response.json();
+      } catch {
+        throw new Error(`The account service returned an invalid response (${response.status}). Please try again.`);
+      }
       if (!response.ok || !data.success) throw new Error(data.message || 'We could not complete that request.');
       if (action === 'register') {
         setStep('verify');
@@ -49,7 +52,7 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
       if (!data.user) throw new Error('The account service did not return a user profile.');
-      saveSession(data.user, data.accessToken, data.refreshToken);
+      saveSession(data.user);
       router.push('/account');
       router.refresh();
     } catch (submitError) {
@@ -77,30 +80,22 @@ export function AccountPage() {
 
   useEffect(() => {
     let alive = true;
-    let token = sessionStorage.getItem('pathseeker_access_token');
     const snapshot = sessionStorage.getItem('pathseeker_account');
-    if (!token) { setLoading(false); return; }
     if (snapshot) setAccount(JSON.parse(snapshot) as AuthUser);
     const loadAccount = async () => {
       try {
-        let response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+        let response = await fetch('/api/auth/me', { cache: 'no-store' });
         if (response.status === 401) {
-          const refreshToken = sessionStorage.getItem('pathseeker_refresh_token');
-          if (!refreshToken) throw new Error('Your sign-in session has expired.');
-          const refreshed = await fetch('/api/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken }) });
-          const tokens = await refreshed.json() as { success?: boolean; accessToken?: string; refreshToken?: string };
-          if (!refreshed.ok || !tokens.accessToken) throw new Error('Your sign-in session has expired.');
-          token = tokens.accessToken;
-          sessionStorage.setItem('pathseeker_access_token', token);
-          if (tokens.refreshToken) sessionStorage.setItem('pathseeker_refresh_token', tokens.refreshToken);
-          response = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } });
+          const refreshed = await fetch('/api/auth/refresh', { method: 'POST' });
+          if (!refreshed.ok) throw new Error('Your sign-in session has expired.');
+          response = await fetch('/api/auth/me', { cache: 'no-store' });
         }
         if (!response.ok) throw new Error('Your sign-in session has expired.');
         const data = await response.json() as { success?: boolean; user?: AuthUser };
         if (alive && data.user) {
           setAccount(data.user);
-          sessionStorage.setItem('pathseeker_account', JSON.stringify({ name: data.user.name, email: data.user.email }));
-          const mapsResponse = await fetch('/api/career-path', { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+          sessionStorage.setItem('pathseeker_account', JSON.stringify({ name: data.user.name, email: data.user.email, role: data.user.role }));
+          const mapsResponse = await fetch('/api/career-path', { cache: 'no-store' });
           if (mapsResponse.ok) {
             const maps = await mapsResponse.json() as { assessments?: SavedCareerMap[] };
             if (alive && maps.assessments) {
@@ -122,11 +117,9 @@ export function AccountPage() {
   }, []);
 
   async function updateCareerMap(map: SavedCareerMap) {
-    const token = sessionStorage.getItem('pathseeker_access_token');
-    if (!token) return;
     const response = await fetch(`/api/career-path/${map._id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: map.title, reflection: map.reflection }),
     });
     if (!response.ok) return;
@@ -135,9 +128,8 @@ export function AccountPage() {
   }
 
   async function deleteCareerMap(id: string) {
-    const token = sessionStorage.getItem('pathseeker_access_token');
-    if (!token || !window.confirm('Delete this saved career map?')) return;
-    const response = await fetch(`/api/career-path/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    if (!window.confirm('Delete this saved career map?')) return;
+    const response = await fetch(`/api/career-path/${id}`, { method: 'DELETE' });
     if (!response.ok) return;
     setCareerMaps((maps) => maps.filter((map) => map._id !== id));
     const remaining = careerMaps.filter((map) => map._id !== id);
@@ -147,5 +139,5 @@ export function AccountPage() {
   if (loading) return <main className="account-screen" aria-busy="true"><p>Opening your PathSeeker space…</p></main>;
   if (!account) return <main className="account-screen"><span className="eyebrow">YOUR PATHSEEKER SPACE</span><h1>Sign in to<br />find your <span>place.</span></h1><p>Your private account keeps your career exploration connected.</p><Link className="auth-submit account-signin" href="/login">Sign in <span>↗</span></Link></main>;
 
-  return <main className="account-screen"><span className="eyebrow">YOUR PATHSEEKER SPACE / ACCOUNT</span><h1>Welcome back,<br /><span>{account.name.split(' ')[0]}.</span></h1><p>{account.email}</p><section className="account-map"><div><span className="eyebrow">YOUR LATEST CAREER MAP</span><h2>{topPaths.length ? 'The themes you’re exploring.' : 'Your map is ready when you are.'}</h2>{topPaths.length ? <ol>{topPaths.map((key, index) => <li key={key}><span>0{index + 1}</span>{PATHS[key].label}</li>)}</ol> : <Link href="/quiz">Take the PathSeeker check-in ↗</Link>}</div><button type="button" onClick={() => { sessionStorage.removeItem('pathseeker_access_token'); sessionStorage.removeItem('pathseeker_refresh_token'); sessionStorage.removeItem('pathseeker_account'); window.dispatchEvent(new CustomEvent('pathseeker:account', { detail: null })); router.push('/'); }}>SIGN OUT</button></section><section className="account-history"><div className="account-history-head"><span className="eyebrow">SAVED CAREER MAPS / {String(careerMaps.length).padStart(2, '0')}</span><Link href="/quiz">TAKE THE CHECK-IN ↗</Link></div>{careerMaps.length ? careerMaps.map((map) => <article className="account-history-card" key={map._id}><div className="account-history-meta"><span>{map.priorities.slice(0, 3).map((key) => PATHS[key]?.short).join(' · ')}</span><time>{new Date(map.createdAt).toLocaleDateString()}</time></div><label>MAP NAME<input value={map.title} maxLength={80} onChange={(event) => setCareerMaps((maps) => maps.map((item) => item._id === map._id ? { ...item, title: event.target.value } : item))} /></label><label>YOUR NEXT STEP<textarea value={map.reflection || ''} maxLength={1000} onChange={(event) => setCareerMaps((maps) => maps.map((item) => item._id === map._id ? { ...item, reflection: event.target.value } : item))} placeholder="Add a note about what you want to explore next." /></label><div className="account-history-actions"><button type="button" onClick={() => void updateCareerMap(map)}>SAVE CHANGES</button><button type="button" onClick={() => void deleteCareerMap(map._id)}>DELETE MAP</button></div></article>) : <p>Your saved maps will appear here after you finish the check-in while signed in.</p>}</section></main>;
+  return <main className="account-screen"><span className="eyebrow">YOUR PATHSEEKER SPACE / ACCOUNT</span><h1>Welcome back,<br /><span>{account.name.split(' ')[0]}.</span></h1><p>{account.email}</p><section className="account-map"><div><span className="eyebrow">YOUR LATEST CAREER MAP</span><h2>{topPaths.length ? 'The themes you’re exploring.' : 'Your map is ready when you are.'}</h2>{topPaths.length ? <ol>{topPaths.map((key, index) => <li key={key}><span>0{index + 1}</span>{PATHS[key].label}</li>)}</ol> : <Link href="/quiz">Take the PathSeeker check-in ↗</Link>}</div><button type="button" onClick={async () => { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); sessionStorage.removeItem('pathseeker_access_token'); sessionStorage.removeItem('pathseeker_refresh_token'); sessionStorage.removeItem('pathseeker_account'); window.dispatchEvent(new CustomEvent('pathseeker:account', { detail: null })); router.push('/'); }}>SIGN OUT</button></section><section className="account-history"><div className="account-history-head"><span className="eyebrow">SAVED CAREER MAPS / {String(careerMaps.length).padStart(2, '0')}</span><Link href="/quiz">TAKE THE CHECK-IN ↗</Link></div>{careerMaps.length ? careerMaps.map((map) => <article className="account-history-card" key={map._id}><div className="account-history-meta"><span>{map.priorities.slice(0, 3).map((key) => PATHS[key]?.short).join(' · ')}</span><time>{new Date(map.createdAt).toLocaleDateString()}</time></div><label>MAP NAME<input value={map.title} maxLength={80} onChange={(event) => setCareerMaps((maps) => maps.map((item) => item._id === map._id ? { ...item, title: event.target.value } : item))} /></label><label>YOUR NEXT STEP<textarea value={map.reflection || ''} maxLength={1000} onChange={(event) => setCareerMaps((maps) => maps.map((item) => item._id === map._id ? { ...item, reflection: event.target.value } : item))} placeholder="Add a note about what you want to explore next." /></label><div className="account-history-actions"><button type="button" onClick={() => void updateCareerMap(map)}>SAVE CHANGES</button><button type="button" onClick={() => void deleteCareerMap(map._id)}>DELETE MAP</button></div></article>) : <p>Your saved maps will appear here after you finish the check-in while signed in.</p>}</section></main>;
 }

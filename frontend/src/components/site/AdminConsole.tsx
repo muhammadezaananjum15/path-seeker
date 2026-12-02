@@ -45,7 +45,6 @@ type KeyItem = {
 };
 
 export function AdminConsole() {
-  const [token, setToken] = useState<string | null>(null);
   const [role, setRole] = useState<string>('');
   const [tab, setTab] = useState<Tab>('careers');
   const [statusMsg, setStatusMsg] = useState('');
@@ -73,30 +72,30 @@ export function AdminConsole() {
   const [keyDrafts, setKeyDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    const access = sessionStorage.getItem('pathseeker_access_token');
-    const rawUser = sessionStorage.getItem('pathseeker_account');
-    setToken(access);
-    if (rawUser) {
-      try {
-        const parsed = JSON.parse(rawUser) as { role?: string };
-        setRole(parsed.role || '');
-      } catch { /* ignore */ }
-    }
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as { user?: { role?: string } };
+        setRole(data.user?.role || '');
+      })
+      .catch(() => setRole(''));
   }, []);
 
   const apiFetch = useCallback(async (path: string, options: RequestInit = {}) => {
-    if (!token) throw new Error('Sign in as administrator first.');
     const headers = new Headers(options.headers || {});
-    headers.set('Authorization', `Bearer ${token}`);
     if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
     const res = await fetch(`/api/admin/${path}`, { ...options, headers });
     const data = (await res.json()) as Record<string, unknown>;
     if (!res.ok) throw new Error((data.message as string) || 'Admin request failed.');
     return data;
-  }, [token]);
+  }, []);
 
   const loadTab = useCallback(async (currentTab: Tab) => {
-    if (!token || role !== 'admin') return;
+    if (!role) return;
+    if (role !== 'admin') {
+      setErrorMsg('Sign in with an administrator account to use this page.');
+      return;
+    }
     setErrorMsg('');
     try {
       if (currentTab === 'careers') {
@@ -118,7 +117,7 @@ export function AdminConsole() {
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to load admin data.');
     }
-  }, [apiFetch, role, token]);
+  }, [apiFetch, role]);
 
   useEffect(() => {
     void loadTab(tab);
@@ -236,7 +235,7 @@ export function AdminConsole() {
     }
   }
 
-  if (!token || role !== 'admin') {
+  if (role !== 'admin') {
     return (
       <main className="account-screen">
         <span className="eyebrow">PATHSEEKER / ADMIN CONSOLE</span>

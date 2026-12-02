@@ -442,3 +442,15 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
 .admin-row-actions button:hover,.admin-key-controls button:hover{border-color:var(--violet);color:var(--violet)}
 .admin-key-controls input{border:1px solid var(--line);padding:7px 11px;font:12px var(--mono);min-width:230px;background:#fff}
 @media(max-width:860px){.admin-section{grid-template-columns:1fr}}
+
+/* Keep long-form and interactive text comfortable to read across screen sizes. */
+body{font-size:16px;line-height:1.55}
+p,li,.assistant-bubble,.feed-main small,.video-author,.source-note{font-size:max(15px,1em)}
+label,button,input,textarea,select{font-size:max(15px,1em)}
+.nav>a,.nav-auth,.nav-account,.nav-text-button{font-size:max(14px,1em)}
+input,textarea,select{line-height:1.45}
+img,video,iframe{max-width:100%}
+@media(max-width:740px){
+  .nav>a,.nav-auth,.nav-account,.nav-text-button{font-size:15px}
+  .assistant-compose textarea{font-size:16px}
+}

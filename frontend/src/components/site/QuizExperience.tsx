@@ -8,8 +8,6 @@ import { Recommendations } from './Recommendations';
 type RecommendedCareer = {
   title: string;
   fitReason: string;
-  salaryRange?: string;
-  demandLevel?: string;
   keySkills?: string[];
   firstProject?: string;
 };
@@ -31,10 +29,10 @@ type EnrichedResult = QuizResult & {
 const axes: PathKey[] = ['handsOn', 'research', 'creative', 'people', 'enterprise', 'systems'];
 
 const PROVIDER_LABELS: Record<string, string> = {
-  gemini: 'GEMINI AI',
-  'agent-platform': 'AGENT PLATFORM AI',
-  claude: 'CLAUDE AI',
-  rules: 'PATHSEEKER GUIDE',
+  gemini: 'PERSONALIZED CAREER GUIDE',
+  'agent-platform': 'PERSONALIZED CAREER GUIDE',
+  claude: 'PERSONALIZED CAREER GUIDE',
+  rules: 'PERSONALIZED CAREER GUIDE',
 };
 
 function RadarMap({ scores, priorities }: { scores: Record<PathKey, number>; priorities: PathKey[] }) {
@@ -66,7 +64,9 @@ export function QuizExperience() {
   const [hasSession, setHasSession] = useState(false);
 
   useEffect(() => {
-    setHasSession(Boolean(sessionStorage.getItem('pathseeker_access_token')));
+    fetch('/api/auth/me', { cache: 'no-store' })
+      .then((response) => setHasSession(response.ok))
+      .catch(() => setHasSession(false));
     try {
       const stored = localStorage.getItem('pathseeker-assessment-v2');
       if (stored) {
@@ -81,16 +81,12 @@ export function QuizExperience() {
   }, []);
 
   async function saveAssessment(answerSet: number[], calculated: QuizResult) {
-    const accessToken = sessionStorage.getItem('pathseeker_access_token');
-    setHasSession(Boolean(accessToken));
     setSaving(true);
-    setSaveMessage(accessToken ? 'Generating AI career guidance and saving your map…' : 'Generating your personalized AI career guidance…');
+    setSaveMessage(hasSession ? 'Preparing your guidance and saving your map…' : 'Preparing your personalized career guidance…');
     try {
-      const headers = new Headers({ 'Content-Type': 'application/json' });
-      if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
       const response = await fetch('/api/career-path', {
         method: 'POST',
-        headers,
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ answers: answerSet }),
       });
       const data = await response.json() as {
@@ -100,9 +96,10 @@ export function QuizExperience() {
       };
       if (!response.ok || !data.assessment) throw new Error(data.message || 'The map could not be saved.');
       const updated: EnrichedResult = { ...calculated, ...data.assessment, assessmentId: data.assessment._id };
+      setHasSession(Boolean(data.assessment._id));
       setResult(updated);
       localStorage.setItem('pathseeker-assessment-v2', JSON.stringify({ answers: answerSet, result: updated }));
-      setSaveMessage(data.assessment._id ? 'Your career map and AI guidance are saved to your PathSeeker account.' : 'Your AI career guidance is ready. Create an account to save this map to your profile.');
+      setSaveMessage(data.assessment._id ? 'Your career map and guidance are saved to your PathSeeker account.' : 'Your career guidance is ready. Create an account to save this map to your profile.');
     } catch (error) {
       setSaveMessage(error instanceof Error ? `${error.message} Your result remains saved in this browser.` : 'Your result remains saved in this browser.');
     } finally {
@@ -138,7 +135,7 @@ export function QuizExperience() {
 
   if (result) {
     const priorities = result.priorities;
-    const providerLabel = PROVIDER_LABELS[result.guidanceProvider || 'rules'] || 'PATHSEEKER AI';
+    const providerLabel = PROVIDER_LABELS[result.guidanceProvider || 'rules'] || 'PERSONALIZED CAREER GUIDE';
     return <main className="quiz-results" id="your-map">
       <section className="result-intro"><div className="result-topline"><span className="eyebrow">YOUR PATHSEEKER MAP / 01</span><button type="button" onClick={restart}>RETAKE THE QUIZ ↗</button></div><p className="result-kicker">A useful pattern to explore — not a label to live up to.</p><h1>Your top three<br />ways into <span>work.</span></h1><p className="result-explainer">These priorities reflect what you said gives work meaning. They are starting points, not a prediction of what you can or cannot do.</p></section>
       <section className="result-visual"><div className="radar-wrap"><div className="radar-caption"><span className="eyebrow">INTEREST MAP / 06 DIMENSIONS</span><span>YOUR ANSWERS, MAPPED</span></div><RadarMap scores={result.scores} priorities={priorities} /></div><ol className="priority-list">{priorities.slice(0, 3).map((key, index) => <li key={key}><span className="priority-index">0{index + 1}</span><div><h2>{PATHS[key].label}</h2><p>{PATHS[key].note}</p></div><span className="priority-score">{result.scores[key]}<small>/100</small></span></li>)}</ol></section>
@@ -147,13 +144,13 @@ export function QuizExperience() {
       {saving && !result.guidance && (
         <section className="result-guidance">
           <span className="eyebrow">GENERATING PERSONALIZED GUIDANCE…</span>
-          <p>Analyzing your six interest dimensions to recommend tailored careers and a 90-day action plan.</p>
+          <p>Using your six interest dimensions to prepare career ideas and a 90-day action plan.</p>
         </section>
       )}
 
       {result.guidance && (
         <section className="result-guidance">
-          <span className="eyebrow">AI CAREER GUIDANCE / {providerLabel}</span>
+          <span className="eyebrow">CAREER GUIDANCE / {providerLabel}</span>
           <p>{result.guidance}</p>
         </section>
       )}
@@ -161,7 +158,7 @@ export function QuizExperience() {
       {Array.isArray(result.recommendedCareers) && result.recommendedCareers.length > 0 && (
         <section className="result-careers">
           <div className="result-careers-head">
-            <span className="eyebrow">TAILORED CAREER MATCHES / POWERED BY {providerLabel}</span>
+            <span className="eyebrow">CAREER DIRECTIONS / {providerLabel}</span>
             <h2>Careers that fit your <span>pattern.</span></h2>
           </div>
           <div className="result-career-grid">
@@ -169,10 +166,8 @@ export function QuizExperience() {
               <article className="result-career-card" key={career.title}>
                 <div className="result-career-meta">
                   <span>0{idx + 1}</span>
-                  {career.demandLevel && <span className="career-demand">{career.demandLevel}</span>}
                 </div>
                 <h3>{career.title}</h3>
-                {career.salaryRange && <div className="career-salary">{career.salaryRange}</div>}
                 <p>{career.fitReason}</p>
                 {Array.isArray(career.keySkills) && career.keySkills.length > 0 && (
                   <div className="career-skill-list">

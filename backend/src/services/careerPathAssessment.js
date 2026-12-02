@@ -51,48 +51,36 @@ const FALLBACK_CAREERS = {
   handsOn: {
     title: 'Full-Stack Software & AI Engineer',
     fitReason: 'Combines hands-on system building with shipping tangible tools people rely on daily.',
-    salaryRange: '$95k – $165k',
-    demandLevel: 'High Demand',
     keySkills: ['TypeScript', 'Next.js / React', 'Node.js & APIs', 'AI Integration'],
     firstProject: 'Build and deploy a small full-stack utility app with a live API and README.',
   },
   research: {
     title: 'AI Evaluation & Data Analyst',
     fitReason: 'Turns ambiguous questions and raw datasets into clear, evidence-backed decisions.',
-    salaryRange: '$85k – $145k',
-    demandLevel: 'Fast Growing',
     keySkills: ['Python / SQL', 'Data Storytelling', 'LLM Evaluation', 'Experimentation'],
     firstProject: 'Analyze a public dataset and publish a 5-chart findings notebook on GitHub.',
   },
   creative: {
     title: 'Product & UX Designer',
     fitReason: 'Shapes complex technology into clear, human-centered flows and interactive interfaces.',
-    salaryRange: '$90k – $150k',
-    demandLevel: 'Steady Demand',
     keySkills: ['Figma', 'Information Architecture', 'Prototyping', 'Design Systems'],
     firstProject: 'Redesign one confusing onboarding flow and document every trade-off.',
   },
   people: {
     title: 'Developer Advocate & Technical Educator',
     fitReason: 'Bridges engineering teams and learners through clear docs, demos, and workshops.',
-    salaryRange: '$85k – $140k',
-    demandLevel: 'Growing',
     keySkills: ['Technical Writing', 'Live Demos', 'Community Enablement', 'API Docs'],
     firstProject: 'Write a step-by-step tutorial with a working starter repo for a trending tool.',
   },
   enterprise: {
     title: 'Technical Product Manager',
     fitReason: 'Connects customer pain points, engineering trade-offs, and measurable business outcomes.',
-    salaryRange: '$110k – $175k',
-    demandLevel: 'High Demand',
     keySkills: ['Product Strategy', 'User Discovery', 'Prioritization', 'Metrics & SQL'],
     firstProject: 'Write a 1-page product spec for an AI feature and validate it with 3 users.',
   },
   systems: {
     title: 'Cloud, DevOps & Security Engineer',
     fitReason: 'Keeps deployments, pipelines, and infrastructure reliable, observable, and secure.',
-    salaryRange: '$105k – $170k',
-    demandLevel: 'High Demand',
     keySkills: ['Docker & CI/CD', 'Cloud (AWS/GCP)', 'Observability', 'App Security'],
     firstProject: 'Containerize a web app and automate tests + deployment via GitHub Actions.',
   },
@@ -141,8 +129,6 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
     {
       "title": "Specific role title",
       "fitReason": "1-2 sentences explaining why their top dimensions fit this role",
-      "salaryRange": "$XXk – $XXXk",
-      "demandLevel": "High Demand | Fast Growing | Steady Demand",
       "keySkills": ["Skill 1", "Skill 2", "Skill 3", "Skill 4"],
       "firstProject": "One concrete 1-week starter project they can build and show"
     }
@@ -153,15 +139,29 @@ Return ONLY valid JSON (no markdown fences) matching this exact schema:
     { "phase": "Days 61–90", "focus": "Short title", "action": "Concrete action step" }
   ]
 }
-Provide exactly 3 recommendedCareers and 3 roadmap items. Do not claim to measure aptitude or guarantee hiring.`;
+Provide exactly 3 recommendedCareers and 3 roadmap items. Use realistic, exploratory language. Do not make salary, hiring-demand, aptitude, or job-security claims; do not guarantee hiring.`;
 
   try {
     const aiResult = await generateJson({ prompt, maxOutputTokens: 1100, temperature: 0.45 });
-    if (aiResult?.data?.guidance && Array.isArray(aiResult.data.recommendedCareers) && aiResult.data.recommendedCareers.length > 0) {
+    const careers = aiResult?.data?.recommendedCareers;
+    const roadmap = aiResult?.data?.roadmap;
+    const isText = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+    const validCareers = Array.isArray(careers) && careers.length === 3 && careers.every((career) =>
+      career && isText(career.title, 100) && isText(career.fitReason, 500) &&
+      Array.isArray(career.keySkills) && career.keySkills.length >= 1 && career.keySkills.length <= 6 &&
+      career.keySkills.every((skill) => isText(skill, 60)) && isText(career.firstProject, 500));
+    const validRoadmap = Array.isArray(roadmap) && roadmap.length === 3 && roadmap.every((step) =>
+      step && isText(step.phase, 40) && isText(step.focus, 100) && isText(step.action, 500));
+    if (isText(aiResult?.data?.guidance, 2400) && validCareers && validRoadmap) {
       return {
-        guidance: String(aiResult.data.guidance).slice(0, 2400),
-        recommendedCareers: aiResult.data.recommendedCareers.slice(0, 3),
-        roadmap: Array.isArray(aiResult.data.roadmap) ? aiResult.data.roadmap.slice(0, 3) : buildFallbackPlan(priorities).roadmap,
+        guidance: aiResult.data.guidance.trim(),
+        recommendedCareers: careers.map(({ title, fitReason, keySkills, firstProject }) => ({
+          title: title.trim(),
+          fitReason: fitReason.trim(),
+          keySkills: keySkills.map((skill) => skill.trim()),
+          firstProject: firstProject.trim(),
+        })),
+        roadmap: roadmap.map(({ phase, focus, action }) => ({ phase: phase.trim(), focus: focus.trim(), action: action.trim() })),
         guidanceProvider: aiResult.provider,
       };
     }

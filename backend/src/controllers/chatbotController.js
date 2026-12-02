@@ -86,12 +86,15 @@ export const askWebsite = async (req, res) => {
   }
 };
 
-// ─── Send Message — Always Uses Gemini Live API ─────────────────────────────
+// Store authenticated conversations so the assistant can use a bounded history on future requests.
 export const sendMessage = async (req, res, next) => {
   try {
-    const { message } = req.body;
-    if (!message || !message.trim()) {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    if (!message) {
       return res.status(400).json({ success: false, message: 'Message text is required.' });
+    }
+    if (message.length > 2000) {
+      return res.status(413).json({ success: false, message: 'Please keep each question under 2,000 characters.' });
     }
 
     const providers = getConfiguredProviders();
@@ -126,24 +129,12 @@ export const sendMessage = async (req, res, next) => {
         .lean();
     } catch (e) { /* non-blocking */ }
 
-    // ── Fetch or create chat log ─────────────────────────────────────────────
-    let chatLog = null;
-    try {
-      chatLog = await ChatLog.findOne({ userId });
-    } catch (e) { /* non-blocking */ }
-
-    if (!chatLog) {
-      chatLog = new ChatLog({ userId, messages: [] });
-    }
-
-    // ── Save user message ────────────────────────────────────────────────────
-    chatLog.messages.push({ role: 'user', text: message });
-
-    // ── Build conversation history ───────────────────────────────────────────
-    const recentMessages = chatLog.messages.slice(-12); // last 6 turns
-    const history = recentMessages.slice(0, -1).map(m => ({
+    // Read only the latest turns needed for this request; never trust browser-supplied history.
+    const chatLog = await ChatLog.findOne({ userId }).select('messages').lean();
+    const recentMessages = (chatLog?.messages || []).slice(-10);
+    const history = recentMessages.map(m => ({
       role: m.role === 'model' ? 'model' : 'user',
-      text: m.text,
+      text: String(m.text).slice(0, 2000),
     }));
 
     // ── Call unified AI client (Agent Platform / Gemini / Claude) ─────────────
@@ -155,23 +146,36 @@ export const sendMessage = async (req, res, next) => {
       maxOutputTokens: 1000,
       temperature: 0.65,
     });
-    let aiResponseText = aiResult?.text || '';
-
-    if (!aiResponseText || !aiResponseText.trim()) {
-      aiResponseText = `### PathSeeker AI is temporarily unavailable 🔧\n\nI'm experiencing a brief service interruption. Please try again in a moment.\n\nIn the meantime, you can:\n- **Explore Career Paths**: Browse our comprehensive roadmaps at [/careers](/careers)\n- **Take the Assessment Quiz**: Get instant recommendations at [/quiz](/quiz)\n- **Download Resources**: Access free ATS resume templates at [/resources](/resources)`;
+    const aiResponseText = aiResult?.text?.trim();
+    if (!aiResponseText) {
+      return res.status(502).json({
+        success: false,
+        message: 'The assistant could not reach an AI provider. Please try again shortly.',
+      });
     }
 
-    // ── Save AI response to MongoDB ──────────────────────────────────────────
-    chatLog.messages.push({ role: 'model', text: aiResponseText });
-
-    try {
-      await chatLog.save();
-    } catch (saveErr) { /* non-blocking, still return response */ }
+    // Save both sides of a successful turn atomically and bound retained history.
+    const savedChat = await ChatLog.findOneAndUpdate(
+      { userId },
+      {
+        $push: {
+          messages: {
+            $each: [
+              { role: 'user', text: message },
+              { role: 'model', text: aiResponseText },
+            ],
+            $slice: -100,
+          },
+        },
+        $setOnInsert: { userId },
+      },
+      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    ).select('messages');
 
     res.json({
       success: true,
       response: aiResponseText,
-      chatLog: chatLog.messages,
+      chatLog: savedChat.messages,
     });
   } catch (error) {
     next(error);
@@ -182,11 +186,7 @@ export const sendMessage = async (req, res, next) => {
 export const getChatHistory = async (req, res, next) => {
   try {
     const userId = req.user._id || req.user.id;
-    let chatLog = null;
-    try {
-      chatLog = await ChatLog.findOne({ userId });
-    } catch (e) { /* non-blocking */ }
-
+    const chatLog = await ChatLog.findOne({ userId }).select('messages').lean();
     res.json({ success: true, messages: chatLog ? chatLog.messages : [] });
   } catch (error) {
     next(error);

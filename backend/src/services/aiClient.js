@@ -1,7 +1,7 @@
 import axios from 'axios';
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
-const CLAUDE_MODELS = ['claude-3-7-sonnet-latest', 'claude-3-5-sonnet-latest'];
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+const CLAUDE_MODELS = ['claude-sonnet-4-6', 'claude-haiku-4-5-20251001'];
 
 const isValidKey = (value) =>
   Boolean(value && typeof value === 'string' && value.trim().length > 16 && !value.includes('your_') && !value.includes('YOUR_'));
@@ -122,23 +122,18 @@ export async function generateText({
   const { geminiKey, agentPlatformKey, anthropicKey, backupGoogleKey } = resolveCredentials();
 
   const googleAttempts = [];
-  if (agentPlatformKey) {
-    googleAttempts.push({
-      provider: 'agent-platform',
-      baseUrl: 'https://aiplatform.googleapis.com/v1/publishers/google',
-      apiKey: agentPlatformKey,
-    });
-    googleAttempts.push({
-      provider: 'agent-platform',
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      apiKey: agentPlatformKey,
-    });
-  }
   if (geminiKey) {
     googleAttempts.push({
       provider: 'gemini',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
       apiKey: geminiKey,
+    });
+  }
+  if (agentPlatformKey) {
+    googleAttempts.push({
+      provider: 'agent-platform',
+      baseUrl: 'https://aiplatform.googleapis.com/v1/publishers/google',
+      apiKey: agentPlatformKey,
     });
   }
   if (backupGoogleKey && backupGoogleKey !== agentPlatformKey && backupGoogleKey !== geminiKey) {
@@ -163,8 +158,10 @@ export async function generateText({
           temperature,
         });
         if (text) return { text, provider: attempt.provider, model };
-      } catch {
-        // Fall through to next model/provider
+      } catch (error) {
+        const status = error instanceof Error ? error.message.match(/HTTP (\d{3})/)?.[1] : undefined;
+        console.warn(`[PathSeeker AI] ${attempt.provider} ${model} failed${status ? ` (HTTP ${status})` : ''}.`);
+        // Fall through to the next model/provider.
       }
     }
   }

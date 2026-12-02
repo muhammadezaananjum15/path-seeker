@@ -22,6 +22,8 @@ async function forward(request: NextRequest, context: { params: Promise<{ path: 
     const headers = new Headers({ Accept: 'application/json' });
     const authorization = request.headers.get('authorization');
     if (authorization) headers.set('authorization', authorization);
+    const cookie = request.headers.get('cookie');
+    if (cookie) headers.set('cookie', cookie);
     if (request.headers.get('content-type')) headers.set('content-type', request.headers.get('content-type')!);
 
     const hasBody = !['GET', 'HEAD'].includes(request.method);

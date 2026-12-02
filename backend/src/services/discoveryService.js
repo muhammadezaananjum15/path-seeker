@@ -1,132 +1,5 @@
 import axios from 'axios';
 import { getCache, setCache } from '../utils/cache.js';
-import { YOUTUBE_VIDEO_DATASET } from '../utils/videoData.js';
-
-const CURATED_HOT_BLOGS = [
-  {
-    id: 'hot-1',
-    title: 'AI Agents in Production: What Engineering Teams Actually Build in 2026',
-    url: 'https://dev.to/t/ai',
-    snippet: 'How teams combine tool-calling, evaluation harnesses, and human-in-the-loop review to ship reliable AI workflows.',
-    source: 'AI Engineering',
-    tag: 'AI Agents',
-    publishedAt: new Date().toISOString(),
-  },
-  {
-    id: 'hot-2',
-    title: 'Full-Stack TypeScript & Next.js App Router: Patterns That Scale',
-    url: 'https://nextjs.org/blog',
-    snippet: 'Server Actions, streaming RSCs, and clean API boundaries for modern full-stack product teams.',
-    source: 'Web Architecture',
-    tag: 'Next.js',
-    publishedAt: new Date().toISOString(),
-  },
-  {
-    id: 'hot-3',
-    title: 'System Design for Junior-to-Mid Engineers: Queues, Caching & Rate Limits',
-    url: 'https://dev.to/t/architecture',
-    snippet: 'Practical trade-offs behind Redis caching, idempotent webhooks, and resilient database schemas.',
-    source: 'System Design',
-    tag: 'Backend',
-    publishedAt: new Date().toISOString(),
-  },
-  {
-    id: 'hot-4',
-    title: 'How Hiring Managers Evaluate GitHub Portfolios in the AI Era',
-    url: 'https://dev.to/t/career',
-    snippet: 'Why clear READMEs, tests, architecture notes, and small deployed demos beat 20 cloned tutorials.',
-    source: 'Career Strategy',
-    tag: 'Careers',
-    publishedAt: new Date().toISOString(),
-  },
-  {
-    id: 'hot-5',
-    title: 'Vector Search, RAG & Hybrid Retrieval: Choosing the Right Stack',
-    url: 'https://dev.to/t/machinelearning',
-    snippet: 'Comparing embeddings, BM25 keyword search, and rerankers for fast, accurate knowledge retrieval.',
-    source: 'Data & AI',
-    tag: 'RAG',
-    publishedAt: new Date().toISOString(),
-  },
-  {
-    id: 'hot-6',
-    title: 'Zero-Trust Cloud & API Security Checklist for Modern Web Apps',
-    url: 'https://owasp.org',
-    snippet: 'JWT rotation, strict CORS, input validation, and secrets hygiene every developer should automate.',
-    source: 'Security',
-    tag: 'Security',
-    publishedAt: new Date().toISOString(),
-  },
-];
-
-const CURATED_TRENDING_REPOS = [
-  {
-    id: 101,
-    name: 'ai',
-    fullName: 'vercel/ai',
-    description: 'The AI Toolkit for TypeScript. Build AI-powered applications with React, Next.js, Vue, Svelte, and Node.js.',
-    stars: 14800,
-    forks: 2200,
-    language: 'TypeScript',
-    topics: ['ai', 'typescript', 'nextjs', 'streaming'],
-    url: 'https://github.com/vercel/ai',
-  },
-  {
-    id: 102,
-    name: 'langgraph',
-    fullName: 'langchain-ai/langgraph',
-    description: 'Build resilient language agents as graphs with stateful multi-actor workflows.',
-    stars: 12400,
-    forks: 1950,
-    language: 'Python',
-    topics: ['agents', 'llm', 'python', 'workflows'],
-    url: 'https://github.com/langchain-ai/langgraph',
-  },
-  {
-    id: 103,
-    name: 'ui',
-    fullName: 'shadcn-ui/ui',
-    description: 'A set of beautifully-designed, accessible components and a code distribution platform.',
-    stars: 84500,
-    forks: 5700,
-    language: 'TypeScript',
-    topics: ['react', 'tailwind', 'design-system', 'components'],
-    url: 'https://github.com/shadcn-ui/ui',
-  },
-  {
-    id: 104,
-    name: 'uv',
-    fullName: 'astral-sh/uv',
-    description: 'An extremely fast Python package and project manager, written in Rust.',
-    stars: 46200,
-    forks: 1350,
-    language: 'Rust',
-    topics: ['python', 'devtools', 'packaging', 'rust'],
-    url: 'https://github.com/astral-sh/uv',
-  },
-  {
-    id: 105,
-    name: 'open-webui',
-    fullName: 'open-webui/open-webui',
-    description: 'User-friendly AI Interface supporting Ollama, OpenAI-compatible APIs, and RAG.',
-    stars: 86000,
-    forks: 10400,
-    language: 'Svelte',
-    topics: ['ai', 'llm', 'self-hosted', 'rag'],
-    url: 'https://github.com/open-webui/open-webui',
-  },
-  {
-    id: 106,
-    name: 'n8n',
-    fullName: 'n8n-io/n8n',
-    description: 'Fair-code workflow automation platform with native AI capabilities and 400+ integrations.',
-    stars: 72000,
-    forks: 18900,
-    language: 'TypeScript',
-    topics: ['automation', 'ai-agents', 'workflows', 'devtools'],
-    url: 'https://github.com/n8n-io/n8n',
-  },
-];
 
 const TOPIC_QUERY_MAP = {
   all: 'AI software engineering career trends 2026',
@@ -145,7 +18,7 @@ const GITHUB_TOPIC_QUERY = {
 };
 
 export async function getHotTopicBlogs(topic = 'all') {
-  const normalizedTopic = TOPIC_QUERY_MAP[topic] ? topic : 'all';
+  const normalizedTopic = Object.hasOwn(TOPIC_QUERY_MAP, topic) ? topic : 'all';
   const cacheKey = `discovery_hot_blogs_${normalizedTopic}`;
   const cached = getCache(cacheKey);
   if (cached) return cached;
@@ -171,7 +44,7 @@ export async function getHotTopicBlogs(topic = 'all') {
         id: `tavily-${idx}-${Date.now()}`,
         title: item.title,
         url: item.url,
-        snippet: item.content?.slice(0, 220) || 'Trending industry analysis and technical insights.',
+        snippet: item.content?.slice(0, 220) || '',
         source: (() => {
           try {
             return new URL(item.url).hostname.replace(/^www\./, '');
@@ -180,7 +53,7 @@ export async function getHotTopicBlogs(topic = 'all') {
           }
         })(),
         tag: normalizedTopic === 'all' ? 'Hot Topic' : normalizedTopic.toUpperCase(),
-        publishedAt: new Date().toISOString(),
+        publishedAt: item.published_date || null,
       }));
 
       if (items.length > 0) {
@@ -189,7 +62,7 @@ export async function getHotTopicBlogs(topic = 'all') {
         return payload;
       }
     } catch {
-      // Fall through to Google / DEV.to / curated
+      // Try the next configured source when this provider is unavailable.
     }
   }
 
@@ -208,7 +81,7 @@ export async function getHotTopicBlogs(topic = 'all') {
         snippet: item.snippet,
         source: item.displayLink || 'Google Search',
         tag: normalizedTopic === 'all' ? 'Trending' : normalizedTopic.toUpperCase(),
-        publishedAt: new Date().toISOString(),
+        publishedAt: item.pagemap?.metatags?.[0]?.['article:published_time'] || null,
       }));
       if (items.length > 0) {
         const payload = { success: true, source: 'google-search', topic: normalizedTopic, blogs: items };
@@ -216,7 +89,7 @@ export async function getHotTopicBlogs(topic = 'all') {
         return payload;
       }
     } catch {
-      // Fall through to DEV.to
+      // Try the public community feed when configured search is unavailable.
     }
   }
 
@@ -229,7 +102,7 @@ export async function getHotTopicBlogs(topic = 'all') {
       id: art.id,
       title: art.title,
       url: art.url,
-      snippet: art.description || 'Community deep-dive and practical guide.',
+      snippet: art.description || '',
       source: art.user?.name || 'DEV Community',
       tag: (art.tag_list?.[0] || devTag).toUpperCase(),
       publishedAt: art.published_at,
@@ -240,14 +113,20 @@ export async function getHotTopicBlogs(topic = 'all') {
       return payload;
     }
   } catch {
-    // Fall through to curated
+    // Return an explicit unavailable state below.
   }
 
-  return { success: true, source: 'curated', topic: normalizedTopic, blogs: CURATED_HOT_BLOGS };
+  return {
+    success: false,
+    source: 'unavailable',
+    topic: normalizedTopic,
+    blogs: [],
+    message: 'Live article sources are unavailable right now.',
+  };
 }
 
 export async function getTrendingGithubRepos(topic = 'all') {
-  const normalizedTopic = GITHUB_TOPIC_QUERY[topic] ? topic : 'all';
+  const normalizedTopic = Object.hasOwn(GITHUB_TOPIC_QUERY, topic) ? topic : 'all';
   const cacheKey = `discovery_github_${normalizedTopic}`;
   const cached = getCache(cacheKey);
   if (cached) return cached;
@@ -269,7 +148,7 @@ export async function getTrendingGithubRepos(topic = 'all') {
       id: repo.id,
       name: repo.name,
       fullName: repo.full_name,
-      description: repo.description || 'Open-source project trending with developers.',
+      description: repo.description || '',
       stars: repo.stargazers_count,
       forks: repo.forks_count,
       language: repo.language || 'Multi',
@@ -283,78 +162,99 @@ export async function getTrendingGithubRepos(topic = 'all') {
       return payload;
     }
   } catch {
-    // Fallback below
+      // Return an explicit unavailable state below.
   }
 
-  return { success: true, source: 'curated', topic: normalizedTopic, repos: CURATED_TRENDING_REPOS };
+  return {
+    success: false,
+    source: 'unavailable',
+    topic: normalizedTopic,
+    repos: [],
+    message: 'GitHub could not return current repository data. Please try again shortly.',
+  };
 }
 
 export async function getCareerVideos(query = '', category = 'All') {
-  const cacheKey = `discovery_videos_${query.toLowerCase().trim()}_${category}`;
+  const safeQuery = typeof query === 'string' ? query.trim().slice(0, 100) : '';
+  const categories = new Set(['All', 'Software Development', 'AI & Data', 'Cloud & DevOps', 'Design & Product', 'Career Growth']);
+  const safeCategory = categories.has(category) ? category : 'All';
+  const cacheKey = `discovery_videos_${safeQuery.toLowerCase()}_${safeCategory}`;
   const cached = getCache(cacheKey);
   if (cached) return cached;
 
   const youtubeKey = process.env.YOUTUBE_API_KEY?.trim();
-  const curated = YOUTUBE_VIDEO_DATASET
-    .filter((v) => !category || category === 'All' || v.category?.toLowerCase().includes(category.toLowerCase()))
-    .filter((v) => !query.trim() || `${v.title} ${v.description} ${(v.tags || []).join(' ')}`.toLowerCase().includes(query.trim().toLowerCase()))
-    .slice(0, 12)
-    .map((v) => ({
-      id: v.youtubeVideoId,
-      title: v.title,
-      description: v.description,
-      url: `https://www.youtube.com/watch?v=${v.youtubeVideoId}`,
-      thumbnail: `https://i.ytimg.com/vi/${v.youtubeVideoId}/hqdefault.jpg`,
-      channelTitle: v.channelTitle,
-      duration: v.duration,
-      category: v.category,
-      tags: v.tags || [],
-    }));
-
   if (youtubeKey && youtubeKey.length > 20 && !youtubeKey.includes('your_')) {
     try {
-      const searchQ = query.trim()
-        ? `${query.trim()} tech career guide`
-        : category !== 'All'
-          ? `${category} career roadmap 2026`
-          : 'software engineering AI career advice 2026';
-
+      const searchQ = safeQuery
+        ? `${safeQuery} tech career guide`
+        : safeCategory !== 'All'
+          ? `${safeCategory} career roadmap`
+          : 'software engineering AI career advice';
       const response = await axios.get('https://www.googleapis.com/youtube/v3/search', {
         params: {
           part: 'snippet',
-          maxResults: 9,
+          maxResults: 12,
           q: searchQ,
           type: 'video',
           key: youtubeKey,
           relevanceLanguage: 'en',
           safeSearch: 'moderate',
+          order: 'date',
         },
         timeout: 6000,
       });
-
-      const liveVideos = (response.data?.items || [])
-        .filter((item) => item.id?.videoId)
-        .map((item) => ({
-          id: item.id.videoId,
-          title: item.snippet?.title || 'Career Video',
-          description: item.snippet?.description?.slice(0, 160) || '',
-          url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-          thumbnail: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url,
-          channelTitle: item.snippet?.channelTitle || 'YouTube',
-          category: category !== 'All' ? category : 'Career Guidance',
-          tags: ['YouTube', 'Career'],
-        }));
-
-      if (liveVideos.length > 0) {
-        const merged = [...liveVideos, ...curated.filter((c) => !liveVideos.some((l) => l.id === c.id))].slice(0, 12);
-        const payload = { success: true, source: 'youtube', videos: merged };
-        setCache(cacheKey, payload, 3600);
+      const videos = (response.data?.items || []).filter((item) => item.id?.videoId).map((item) => ({
+        id: item.id.videoId,
+        title: item.snippet?.title || 'Career video',
+        description: item.snippet?.description?.slice(0, 240) || '',
+        url: `https://www.youtube.com/watch?v=${item.id.videoId}`,
+        thumbnail: item.snippet?.thumbnails?.high?.url || item.snippet?.thumbnails?.medium?.url,
+        channelTitle: item.snippet?.channelTitle || 'YouTube',
+          category: safeCategory !== 'All' ? safeCategory : 'Career guidance',
+        tags: ['YouTube', 'Career'],
+        publishedAt: item.snippet?.publishedAt,
+      }));
+      if (videos.length) {
+        const payload = { success: true, source: 'youtube', videos };
+        setCache(cacheKey, payload, 1800);
         return payload;
       }
     } catch {
-      // Fallback to curated
+      // Continue to the public community feed when YouTube is unavailable.
     }
   }
 
-  return { success: true, source: 'curated', videos: curated };
+  try {
+    const response = await axios.get('https://dev.to/api/videos?per_page=30', { timeout: 6000 });
+    const queryText = `${safeQuery} ${safeCategory === 'All' ? '' : safeCategory}`.trim().toLowerCase();
+    const videos = (response.data || [])
+      .filter((video) => {
+        const text = `${video.title || ''} ${video.description || ''} ${(video.tag_list || []).join(' ')}`.toLowerCase();
+        const terms = queryText.split(/\s+/).filter((term) => term.length > 2);
+        return (!queryText || terms.some((term) => text.includes(term))) &&
+          /career|work|developer|design|artificial intelligence|\bai\b|future|tech|software|cloud|data/i.test(text);
+      })
+      .slice(0, 12)
+      .map((video) => ({
+        id: String(video.id),
+        title: video.title,
+        description: video.description || '',
+        url: video.url,
+        thumbnail: video.cover_image || undefined,
+        channelTitle: video.user?.name || 'DEV Community',
+        duration: video.video?.duration_in_minutes ? `${video.video.duration_in_minutes} min` : undefined,
+        category: video.tag_list?.[0] || 'Technology',
+        tags: video.tag_list || [],
+        publishedAt: video.published_at,
+      }));
+    if (videos.length) {
+      const payload = { success: true, source: 'devto', videos };
+      setCache(cacheKey, payload, 1800);
+      return payload;
+    }
+  } catch {
+    // Return a clear unavailable state instead of presenting stale video links as current.
+  }
+
+  return { success: false, source: 'unavailable', videos: [], message: 'Live career videos are unavailable right now.' };
 }

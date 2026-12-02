@@ -12,7 +12,8 @@ export const connectDB = async () => {
       serverSelectionTimeoutMS: 10000,
       connectTimeoutMS: 10000,
     });
-    console.log(`[MongoDB] Connected to ${connection.connection.host}`);
+    // Avoid exposing the database host in deployment logs.
+    console.log('[MongoDB] Connection ready.');
     return connection;
   } catch (error) {
     throw new Error(`MongoDB connection failed: ${error.message}`, { cause: error });

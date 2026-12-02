@@ -184,13 +184,15 @@ app.get('/api/media', async (req, res) => {
 });
 
 // ─── Health Check ─────────────────────────────────────────────────────────────
-app.get('/api/health', (_req, res) => {
-  res.json({
-    success: true,
-    status: 'healthy',
-    timestamp: new Date(),
-    database: 'connected',
-  });
+app.get('/api/health', async (_req, res) => {
+  try {
+    // Serverless health probes can be the first request, so establish the DB connection here too.
+    if (mongoose.connection.readyState !== 1) await connectDB();
+    await mongoose.connection.db.admin().ping();
+    return res.json({ success: true, status: 'healthy', timestamp: new Date(), database: 'connected' });
+  } catch {
+    return res.status(503).json({ success: false, status: 'unavailable', timestamp: new Date(), database: 'unavailable' });
+  }
 });
 // ─────────────────────────────────────────────────────────────────────────────
 

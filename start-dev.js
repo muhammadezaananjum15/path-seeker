@@ -21,7 +21,12 @@ const children = services.map(([name, args]) => {
     shutdown(1);
   });
   child.once('exit', (code) => {
-    if (!shuttingDown) shutdown(code ?? 1);
+    if (shuttingDown) return;
+    if (name === 'backend') {
+      console.error(`[PathSeeker] API exited with code ${code ?? 1}; the frontend will remain available.`);
+      return;
+    }
+    shutdown(code ?? 1);
   });
   return child;
 });

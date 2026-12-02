@@ -62,7 +62,7 @@ export const register = async (req, res, next) => {
     const otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
     const user = await User.findOneAndUpdate(
       { email: cleanEmail, isVerified: false },
-      { name: cleanName, passwordHash, role, otp, otpExpiry },
+      { name: cleanName, passwordHash, role, otp: await bcrypt.hash(otp, 8), otpExpiry },
       { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
     );
     await Profile.findOneAndUpdate({ userId: user._id }, { $setOnInsert: { userId: user._id } }, { upsert: true, new: true });
@@ -72,8 +72,17 @@ export const register = async (req, res, next) => {
       subject: 'PathSeeker account verification',
       text: `Your verification code is ${otp}. It expires in 15 minutes.`,
     });
+    if (!emailResult.success && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        message: 'Your account is saved but the verification email could not be sent. Please retry shortly.',
+      });
+    }
     const payload = { success: true, message: 'Registration successful. Check your email for a verification code.', email: cleanEmail };
-    if (process.env.NODE_ENV !== 'production' && (emailResult.mock || !process.env.EMAIL_HOST)) payload.otp = otp;
+    if (process.env.NODE_ENV !== 'production' && (emailResult.mock || !emailResult.success || !process.env.EMAIL_HOST)) {
+      payload.otp = otp;
+      if (!emailResult.success) payload.message = 'Email delivery failed. Use the local verification code below.';
+    }
     return res.status(201).json(payload);
   } catch (error) {
     return next(error);
@@ -84,17 +93,21 @@ export const verifyOtp = async (req, res, next) => {
   try {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const otp = typeof req.body.otp === 'string' ? req.body.otp.trim() : '';
-    const user = await User.findOne({ email, otp, otpExpiry: { $gt: new Date() } });
-    if (!user) return res.status(400).json({ success: false, message: 'Verification code is invalid or expired.' });
+    const user = await User.findOne({ email, otpExpiry: { $gt: new Date() } });
+    const validOtp = user?.otp && (/^\$2[aby]\$/.test(user.otp)
+      ? await bcrypt.compare(otp, user.otp)
+      : user.otp === otp);
+    if (!user || !validOtp) return res.status(400).json({ success: false, message: 'Verification code is invalid or expired.' });
 
     user.isVerified = true;
     user.otp = null;
     user.otpExpiry = null;
     const tokens = issueTokens(user);
-    user.refreshToken = tokens.refreshToken;
+    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshToken = null;
     await user.save();
     setTokenCookies(res, tokens);
-    return res.json({ success: true, message: 'Account verified successfully.', ...tokens, user: publicUser(user) });
+    return res.json({ success: true, message: 'Account verified successfully.', user: publicUser(user) });
   } catch (error) {
     return next(error);
   }
@@ -106,7 +119,7 @@ export const resendOtp = async (req, res, next) => {
     const user = await User.findOne({ email, isVerified: false });
     if (user) {
       const otp = generateOtp();
-      user.otp = otp;
+      user.otp = await bcrypt.hash(otp, 8);
       user.otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
       await user.save();
       await sendEmail({ to: email, subject: 'PathSeeker verification code', text: `Your verification code is ${otp}. It expires in 15 minutes.` });
@@ -130,11 +143,12 @@ export const login = async (req, res, next) => {
     if (!user.isVerified) return res.status(403).json({ success: false, message: 'Verify your email before logging in.' });
 
     const tokens = issueTokens(user);
-    user.refreshToken = tokens.refreshToken;
+    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshToken = null;
     user.lastLogin = new Date();
     await user.save();
     setTokenCookies(res, tokens);
-    return res.json({ success: true, message: 'Login successful.', ...tokens, user: publicUser(user) });
+    return res.json({ success: true, message: 'Login successful.', user: publicUser(user) });
   } catch (error) {
     return next(error);
   }
@@ -145,15 +159,31 @@ export const refreshToken = async (req, res) => {
     const token = req.cookies?.refreshToken || req.body?.refreshToken;
     if (!token) return res.status(401).json({ success: false, message: 'Refresh token required.' });
     const decoded = jwt.verify(token, secret('JWT_REFRESH_SECRET'), { algorithms: ['HS256'] });
-    const user = await User.findById(decoded.id);
-    if (!user?.refreshToken || user.refreshToken !== token) {
+    const user = await User.findById(decoded.id).select('+refreshTokenHash');
+    if (!user) {
+      return res.status(401).json({ success: false, message: 'Invalid refresh token.' });
+    }
+
+    // Compare the stored token hash, then rotate with a compare-and-swap update.
+    // The conditional update prevents two simultaneous uses from minting sessions.
+    const hashedMatch = user.refreshTokenHash && await bcrypt.compare(token, user.refreshTokenHash);
+    const legacyMatch = !hashedMatch && user.refreshToken === token;
+    if (!hashedMatch && !legacyMatch) {
       return res.status(401).json({ success: false, message: 'Invalid refresh token.' });
     }
     const tokens = issueTokens(user);
-    user.refreshToken = tokens.refreshToken;
-    await user.save();
+    const nextHash = await bcrypt.hash(tokens.refreshToken, 10);
+    const rotationFilter = hashedMatch
+      ? { _id: user._id, refreshTokenHash: user.refreshTokenHash }
+      : { _id: user._id, refreshToken: token };
+    const rotated = await User.findOneAndUpdate(
+      rotationFilter,
+      { $set: { refreshTokenHash: nextHash, refreshToken: null } },
+      { new: true },
+    );
+    if (!rotated) return res.status(401).json({ success: false, message: 'Refresh token has already been used.' });
     setTokenCookies(res, tokens);
-    return res.json({ success: true, ...tokens });
+    return res.json({ success: true });
   } catch {
     return res.status(401).json({ success: false, message: 'Invalid or expired refresh token.' });
   }
@@ -170,7 +200,7 @@ export const getMe = async (req, res, next) => {
 
 export const logout = async (req, res, next) => {
   try {
-    await User.findByIdAndUpdate(req.user._id, { refreshToken: null });
+    await User.findByIdAndUpdate(req.user._id, { refreshToken: null, refreshTokenHash: null });
     res.clearCookie('accessToken', cookieOptions(0));
     res.clearCookie('refreshToken', cookieOptions(0));
     return res.json({ success: true, message: 'Logged out successfully.' });
@@ -184,10 +214,11 @@ export const forgotPassword = async (req, res, next) => {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const user = await User.findOne({ email });
     if (user) {
-      user.otp = generateOtp();
+      const otp = generateOtp();
+      user.otp = await bcrypt.hash(otp, 8);
       user.otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
       await user.save();
-      await sendEmail({ to: email, subject: 'PathSeeker password reset', text: `Your reset code is ${user.otp}. It expires in 15 minutes.` });
+      await sendEmail({ to: email, subject: 'PathSeeker password reset', text: `Your reset code is ${otp}. It expires in 15 minutes.` });
     }
     return res.json({ success: true, message: 'If the account exists, a password reset code has been sent.' });
   } catch (error) {
@@ -203,12 +234,16 @@ export const resetPassword = async (req, res, next) => {
     if (typeof newPassword !== 'string' || newPassword.length < 12 || newPassword.length > 128) {
       return res.status(400).json({ success: false, message: 'Password must be between 12 and 128 characters.' });
     }
-    const user = await User.findOne({ email, otp, otpExpiry: { $gt: new Date() } });
-    if (!user) return res.status(400).json({ success: false, message: 'Verification code is invalid or expired.' });
+    const user = await User.findOne({ email, otpExpiry: { $gt: new Date() } });
+    const validOtp = user?.otp && (/^\$2[aby]\$/.test(user.otp)
+      ? await bcrypt.compare(otp, user.otp)
+      : user.otp === otp);
+    if (!user || !validOtp) return res.status(400).json({ success: false, message: 'Verification code is invalid or expired.' });
     user.passwordHash = await bcrypt.hash(newPassword, 12);
     user.otp = null;
     user.otpExpiry = null;
     user.refreshToken = null;
+    user.refreshTokenHash = null;
     await user.save();
     return res.json({ success: true, message: 'Password reset successful. Please log in with your new password.' });
   } catch (error) {

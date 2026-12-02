@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
           id: repo.id,
           name: repo.name,
           fullName: repo.full_name,
-          description: repo.description || 'Open-source project trending with developers.',
+          description: repo.description || '',
           stars: repo.stargazers_count,
           forks: repo.forks_count,
           language: repo.language || 'Multi',
@@ -65,16 +65,7 @@ export async function GET(request: NextRequest) {
     } catch {
       // Fallback below
     }
-    return Response.json({
-      success: true,
-      source: 'curated',
-      topic,
-      repos: [
-        { id: 1, name: 'ai', fullName: 'vercel/ai', description: 'The AI Toolkit for TypeScript.', stars: 14800, forks: 2200, language: 'TypeScript', topics: ['ai', 'typescript', 'nextjs'], url: 'https://github.com/vercel/ai' },
-        { id: 2, name: 'langgraph', fullName: 'langchain-ai/langgraph', description: 'Build resilient language agents as graphs.', stars: 12400, forks: 1950, language: 'Python', topics: ['agents', 'llm', 'python'], url: 'https://github.com/langchain-ai/langgraph' },
-        { id: 3, name: 'ui', fullName: 'shadcn-ui/ui', description: 'Accessible, customizable React & Tailwind components.', stars: 84500, forks: 5700, language: 'TypeScript', topics: ['react', 'tailwind', 'ui'], url: 'https://github.com/shadcn-ui/ui' },
-      ],
-    });
+    return Response.json({ success: false, source: 'unavailable', topic, repos: [], message: 'GitHub is temporarily unavailable. Try again shortly.' });
   }
 
   try {
@@ -104,13 +95,5 @@ export async function GET(request: NextRequest) {
     // Fallback below
   }
 
-  return Response.json({
-    success: true,
-    source: 'curated',
-    topic,
-    blogs: [
-      { id: 'hot-1', title: 'AI Agents in Production: What Engineering Teams Actually Build', url: 'https://dev.to/t/ai', snippet: 'Combining tool-calling, evals, and human-in-the-loop review.', source: 'AI Engineering', tag: 'AI' },
-      { id: 'hot-2', title: 'Full-Stack TypeScript & Next.js App Router Patterns', url: 'https://nextjs.org/blog', snippet: 'Server Components and clean API boundaries at scale.', source: 'Web Architecture', tag: 'NEXT.JS' },
-    ],
-  });
+  return Response.json({ success: false, source: 'unavailable', topic, blogs: [], message: 'Live articles are temporarily unavailable. Try again shortly.' });
 }

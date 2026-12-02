@@ -76,8 +76,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   async function signOut() {
-    const token = sessionStorage.getItem('pathseeker_access_token');
-    if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
     sessionStorage.removeItem('pathseeker_access_token');
     sessionStorage.removeItem('pathseeker_refresh_token');
     sessionStorage.removeItem('pathseeker_account');

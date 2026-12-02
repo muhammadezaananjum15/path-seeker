@@ -51,9 +51,11 @@ export function HotTopicsAndRepos() {
   const [repoTopic, setRepoTopic] = useState('all');
   const [blogs, setBlogs] = useState<HotBlog[]>([]);
   const [blogSource, setBlogSource] = useState('');
+  const [blogMessage, setBlogMessage] = useState('');
   const [blogsLoading, setBlogsLoading] = useState(true);
   const [repos, setRepos] = useState<TrendingRepo[]>([]);
   const [repoSource, setRepoSource] = useState('');
+  const [repoMessage, setRepoMessage] = useState('');
   const [reposLoading, setReposLoading] = useState(true);
 
   useEffect(() => {
@@ -61,9 +63,10 @@ export function HotTopicsAndRepos() {
     setBlogsLoading(true);
     fetch(`/api/discovery?type=blogs&topic=${encodeURIComponent(blogTopic)}`, { signal: controller.signal })
       .then((res) => res.json())
-      .then((data: { blogs?: HotBlog[]; source?: string }) => {
+      .then((data: { blogs?: HotBlog[]; source?: string; message?: string }) => {
         setBlogs(data.blogs || []);
         setBlogSource(data.source || 'live');
+        setBlogMessage(data.message || '');
       })
       .catch(() => setBlogs([]))
       .finally(() => setBlogsLoading(false));
@@ -75,9 +78,10 @@ export function HotTopicsAndRepos() {
     setReposLoading(true);
     fetch(`/api/discovery?type=repos&topic=${encodeURIComponent(repoTopic)}`, { signal: controller.signal })
       .then((res) => res.json())
-      .then((data: { repos?: TrendingRepo[]; source?: string }) => {
+      .then((data: { repos?: TrendingRepo[]; source?: string; message?: string }) => {
         setRepos(data.repos || []);
         setRepoSource(data.source || 'github');
+        setRepoMessage(data.message || '');
       })
       .catch(() => setRepos([]))
       .finally(() => setReposLoading(false));
@@ -110,7 +114,7 @@ export function HotTopicsAndRepos() {
 
         {blogsLoading ? (
           <p className="feed-status">Scanning live tech publications and AI discussions…</p>
-        ) : (
+        ) : blogs.length ? (
           <div className="hot-blogs-grid">
             {blogs.map((blog, index) => (
               <a href={blog.url} target="_blank" rel="noreferrer" className="hot-blog-card" key={blog.id}>
@@ -124,6 +128,8 @@ export function HotTopicsAndRepos() {
               </a>
             ))}
           </div>
+        ) : (
+          <p className="feed-status">{blogMessage || 'No live articles are available for this topic right now.'}</p>
         )}
       </section>
 
@@ -151,7 +157,7 @@ export function HotTopicsAndRepos() {
 
         {reposLoading ? (
           <p className="feed-status">Fetching trending repositories from GitHub…</p>
-        ) : (
+        ) : repos.length ? (
           <div className="repo-grid">
             {repos.map((repo) => (
               <a href={repo.url} target="_blank" rel="noreferrer" className="repo-card" key={repo.id}>
@@ -172,6 +178,8 @@ export function HotTopicsAndRepos() {
               </a>
             ))}
           </div>
+        ) : (
+          <p className="feed-status">{repoMessage || 'No current repositories are available for this topic right now.'}</p>
         )}
       </section>
     </>

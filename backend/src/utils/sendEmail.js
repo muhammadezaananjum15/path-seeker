@@ -12,6 +12,9 @@ export const sendEmail = async ({ to, subject, html, text }) => {
         host: emailHost,
         port: emailPort,
         secure: emailPort === 465,
+        connectionTimeout: 8_000,
+        greetingTimeout: 8_000,
+        socketTimeout: 12_000,
         auth: {
           user: emailUser,
           pass: emailPass,

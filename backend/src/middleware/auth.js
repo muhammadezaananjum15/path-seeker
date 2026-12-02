@@ -39,12 +39,15 @@ export const authMiddleware = async (req, res, next) => {
   }
 };
 
-export const optionalAuth = async (req, _res, next) => {
+export const optionalAuth = async (req, res, next) => {
   try {
     const token = getToken(req);
-    if (token) req.user = await resolveUser(token) || undefined;
+    if (!token) return next();
+    const user = await resolveUser(token);
+    if (!user) return res.status(401).json({ success: false, message: 'Invalid or expired token.' });
+    req.user = user;
+    return next();
   } catch {
-    req.user = undefined;
+    return res.status(401).json({ success: false, message: 'Invalid or expired token.' });
   }
-  next();
 };
