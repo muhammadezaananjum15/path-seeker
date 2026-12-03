@@ -8,7 +8,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "seed": "node src/utils/seed.js",
-    "test": "node --test src/tests/*.test.js"
+    "test": "node --test --test-concurrency=1 src/tests/*.test.js"
   },
   "dependencies": {
     "@google/generative-ai": "^0.21.0",

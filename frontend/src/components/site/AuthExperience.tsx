@@ -21,6 +21,7 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [developmentCode, setDevelopmentCode] = useState('');
+  const [role, setRole] = useState<'student' | 'graduate' | 'professional'>('student');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -35,7 +36,7 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
       const body = step === 'verify'
         ? { email, otp }
         : mode === 'register'
-          ? { name, email, password, role: 'student' }
+          ? { name, email, password, role }
           : { email, password };
       const response = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       let data: { success?: boolean; message?: string; otp?: string; user?: AuthUser };
@@ -53,7 +54,7 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
       }
       if (!data.user) throw new Error('The account service did not return a user profile.');
       saveSession(data.user);
-      router.push('/account');
+      router.push('/dashboard');
       router.refresh();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Please try again.');
@@ -66,7 +67,7 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
 
   return <main className="auth-screen"><div className="auth-copy"><span className="eyebrow">PATHSEEKER / YOUR SPACE</span><h1>{mode === 'login' ? <>Pick up<br />where you<br /><span>left off.</span></> : isVerify ? <>One small<br /><span>confirmation.</span></> : <>Make room<br />for your<br /><span>next step.</span></>}</h1><p>{mode === 'login' ? 'Come back to the questions, ideas, and paths you are keeping close.' : 'Save your career map and return to it as your interests and the work around you change.'}</p></div><section className="auth-form-wrap"><div className="auth-form-top"><span>{isVerify ? 'EMAIL VERIFICATION' : mode === 'login' ? 'SIGN IN' : 'CREATE ACCOUNT'}</span><span>01 / PATHSEEKER</span></div><form className="auth-form" onSubmit={submit}>
     {isVerify ? <><p className="auth-lede">Enter the code sent to <strong>{email}</strong>.</p><label>VERIFICATION CODE<input name="otp" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={(event) => setOtp(event.target.value)} placeholder="Six digit code" required /></label>{developmentCode && <div className="dev-code"><span>LOCAL API VERIFICATION CODE</span><strong>{developmentCode}</strong></div>}<button className="auth-submit" disabled={busy}>{busy ? 'CHECKING…' : 'Verify email'} <span>↗</span></button><button type="button" className="auth-back" onClick={() => { setStep('details'); setError(''); }}>CHANGE DETAILS</button></>
-      : <>{mode === 'register' && <label>YOUR NAME<input name="name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" required /></label>}<label>EMAIL ADDRESS<input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label><label>PASSWORD<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 12 : 1} placeholder={mode === 'register' ? 'At least 12 characters' : 'Password'} required /></label><button className="auth-submit" disabled={busy}>{busy ? 'ONE MOMENT…' : mode === 'login' ? 'Sign in' : 'Create account'} <span>↗</span></button></>}
+      : <>{mode === 'register' && <label>YOUR NAME<input name="name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" required /></label>}{mode === 'register' && <label>YOUR STAGE<select name="role" value={role} onChange={(event) => setRole(event.target.value as typeof role)}><option value="student">Student</option><option value="graduate">Recent graduate</option><option value="professional">Working professional</option></select></label>}<label>EMAIL ADDRESS<input name="email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label><label>PASSWORD<input name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={mode === 'register' ? 12 : 1} placeholder={mode === 'register' ? 'At least 12 characters' : 'Password'} required /></label><button className="auth-submit" disabled={busy}>{busy ? 'ONE MOMENT…' : mode === 'login' ? 'Sign in' : 'Create account'} <span>↗</span></button></>}
     {message && <p className="auth-message" role="status">{message}</p>}{error && <p className="auth-error" role="alert">{error}</p>}
   </form><div className="auth-switch">{mode === 'login' ? <>New to PathSeeker? <Link href="/register">Create an account ↗</Link></> : <>Already have an account? <Link href="/login">Sign in ↗</Link></>}</div><p className="auth-service-note">Account creation is handled by the PathSeeker API. Your password is never stored in this browser.</p></section></main>;
 }

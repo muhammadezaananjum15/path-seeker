@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { tryProxyToBackend } from '../../../../lib/backendProxy';
+import { handleAuthDirect } from '../../../../lib/directBackend';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,10 +14,7 @@ async function forward(request: NextRequest, action: string) {
     return Response.json({ success: false, message: 'Unknown account action.' }, { status: 404 });
   }
   const proxied = await tryProxyToBackend(request, `auth/${action}`);
-  return proxied || Response.json(
-    { success: false, message: 'The account API is unavailable. Please try again shortly.' },
-    { status: 503 },
-  );
+  return proxied || handleAuthDirect(request, action);
 }
 
 type RouteContext = { params: Promise<{ action: string }> };

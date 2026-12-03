@@ -12,6 +12,7 @@ process.env.JWT_ACCESS_SECRET = 'test-only-access-secret-0123456789abcdef';
 process.env.JWT_REFRESH_SECRET = 'test-only-refresh-secret-abcdef0123456789';
 process.env.CLIENT_URL = 'http://localhost:3000';
 process.env.GEMINI_API_KEY = '';
+process.env.GOOGLE_AGENT_PLATFORM_API_KEY = '';
 process.env.ANTHROPIC_API_KEY = '';
 process.env.EMAIL_USER = '';
 process.env.EMAIL_PASS = '';
@@ -56,6 +57,11 @@ async function request(path, { token, ...options } = {}) {
   const type = response.headers.get('content-type') || '';
   const body = type.includes('application/json') ? await response.json() : await response.text();
   return { response, body };
+}
+
+function cookieValue(response, name) {
+  const cookie = response.headers.get('set-cookie') || '';
+  return cookie.match(new RegExp(`(?:^|[,;]\\s*)${name}=([^;,]+)`))?.[1];
 }
 
 before(async () => {
@@ -106,8 +112,10 @@ test('registers and authenticates each public role in MongoDB', async () => {
       body: JSON.stringify({ email, password: 'Integration-Pass-123!' }),
     });
     assert.equal(login.response.status, 200);
-    tokens[role] = login.body.accessToken;
-    refreshTokens[role] = login.body.refreshToken;
+    tokens[role] = cookieValue(login.response, 'accessToken');
+    refreshTokens[role] = cookieValue(login.response, 'refreshToken');
+    assert.ok(tokens[role], 'login should set an HTTP-only access cookie');
+    assert.ok(refreshTokens[role], 'login should set an HTTP-only refresh cookie');
   }
   const invalidLogin = await request('/api/auth/login', {
     method: 'POST', body: JSON.stringify({ email: 'student@pathseeker.test', password: 'incorrect-password' }),
@@ -123,12 +131,18 @@ test('registers and authenticates each public role in MongoDB', async () => {
     method: 'POST', body: JSON.stringify({ refreshToken: refreshTokens.student }),
   });
   assert.equal(rotated.response.status, 200);
-  tokens.student = rotated.body.accessToken;
-  assert.notEqual(rotated.body.refreshToken, refreshTokens.student);
-  assert.equal((await User.findById(users.student._id)).refreshToken, rotated.body.refreshToken);
-  assert.equal((await request('/api/auth/refresh', {
+  tokens.student = cookieValue(rotated.response, 'accessToken');
+  const nextRefreshToken = cookieValue(rotated.response, 'refreshToken');
+  assert.notEqual(nextRefreshToken, refreshTokens.student);
+  const rotatedUser = await User.findById(users.student._id).select('+refreshTokenHash');
+  const { createHash } = await import('node:crypto');
+  assert.equal(createHash('sha256').update(nextRefreshToken).digest('hex'), rotatedUser.refreshTokenHash);
+  assert.equal(rotatedUser.refreshToken, null);
+  assert.notEqual(createHash('sha256').update(refreshTokens.student).digest('hex'), rotatedUser.refreshTokenHash);
+  const replay = await request('/api/auth/refresh', {
     method: 'POST', body: JSON.stringify({ refreshToken: refreshTokens.student }),
-  })).response.status, 401);
+  });
+  assert.equal(replay.response.status, 401, JSON.stringify(replay.body));
 
   const attemptedAdmin = await request('/api/auth/register', {
     method: 'POST',
@@ -136,6 +150,25 @@ test('registers and authenticates each public role in MongoDB', async () => {
   });
   assert.equal(attemptedAdmin.response.status, 201);
   assert.equal((await User.findOne({ email: 'public-admin@pathseeker.test' })).role, 'student');
+});
+
+test('public assistant responds when no external AI key is configured', async () => {
+  const reply = await request('/api/chatbot/ask', {
+    method: 'POST',
+    body: JSON.stringify({ message: 'How do I use the career quiz?' }),
+  });
+  assert.equal(reply.response.status, 200);
+  assert.equal(reply.body.success, true);
+  assert.equal(reply.body.provider, 'guided');
+  assert.match(reply.body.response, /\/quiz/);
+
+  const savedReply = await request('/api/chatbot/message', {
+    method: 'POST', token: tokens.student,
+    body: JSON.stringify({ message: 'How do I use the career quiz?' }),
+  });
+  assert.equal(savedReply.response.status, 200);
+  assert.equal(savedReply.body.provider, 'guided');
+  assert.equal((await (await import('../models/ChatLog.js')).ChatLog.findOne({ userId: users.student._id })).messages.length, 2);
 });
 
 test('persists owned profile, assessment, bookmarks, and notes', async () => {
@@ -197,7 +230,7 @@ test('loads an administrator separately and ignores user-supplied role claims', 
     method: 'POST', body: JSON.stringify({ email: admin.email, password: 'Integration-Admin-12345!' }),
   });
   assert.equal(adminLogin.response.status, 200);
-  const adminView = await request('/api/admin/users', { token: adminLogin.body.accessToken });
+  const adminView = await request('/api/admin/users', { token: cookieValue(adminLogin.response, 'accessToken') });
   assert.equal(adminView.response.status, 200);
 
   const jwt = (await import('jsonwebtoken')).default;

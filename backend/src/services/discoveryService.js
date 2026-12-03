@@ -17,6 +17,18 @@ const GITHUB_TOPIC_QUERY = {
   data: 'topic:machine-learning OR topic:data-science stars:>800',
 };
 
+const CURATED_REPOS = [
+  { id: 'curated-mcp', name: 'servers', fullName: 'modelcontextprotocol/servers', description: 'Official MCP servers for connecting AI assistants to tools and data.', language: 'TypeScript', topics: ['mcp', 'agents', 'tools'], url: 'https://github.com/modelcontextprotocol/servers' },
+  { id: 'curated-langchain', name: 'langchain', fullName: 'langchain-ai/langchain', description: 'Frameworks for building applications powered by language models and agents.', language: 'Python', topics: ['llm', 'agents', 'ai'], url: 'https://github.com/langchain-ai/langchain' },
+  { id: 'curated-autogen', name: 'autogen', fullName: 'microsoft/autogen', description: 'A framework for building multi-agent AI applications.', language: 'Python', topics: ['agents', 'multi-agent', 'llm'], url: 'https://github.com/microsoft/autogen' },
+  { id: 'curated-openai', name: 'openai-cookbook', fullName: 'openai/openai-cookbook', description: 'Examples and guides for using OpenAI APIs in practical applications.', language: 'Jupyter Notebook', topics: ['api', 'ai', 'examples'], url: 'https://github.com/openai/openai-cookbook' },
+  { id: 'curated-elevenlabs', name: 'elevenlabs-python', fullName: 'elevenlabs/elevenlabs-python', description: 'Python SDK and examples for text-to-speech and voice AI applications.', language: 'Python', topics: ['voice', 'text-to-speech', 'api'], url: 'https://github.com/elevenlabs/elevenlabs-python' },
+  { id: 'curated-comfyui', name: 'ComfyUI', fullName: 'comfyanonymous/ComfyUI', description: 'A node-based interface for creating generative media workflows.', language: 'Python', topics: ['content-creation', 'generative-ai', 'image'], url: 'https://github.com/comfyanonymous/ComfyUI' },
+  { id: 'curated-crew', name: 'crewAI', fullName: 'crewAIInc/crewAI', description: 'Framework for orchestrating role-playing autonomous AI agents.', language: 'Python', topics: ['agents', 'automation', 'llm'], url: 'https://github.com/crewAIInc/crewAI' },
+  { id: 'curated-n8n', name: 'n8n', fullName: 'n8n-io/n8n', description: 'Workflow automation with integrations for APIs, agents, and content pipelines.', language: 'TypeScript', topics: ['automation', 'api', 'workflows'], url: 'https://github.com/n8n-io/n8n' },
+  { id: 'curated-antigravity', name: 'antigravity', fullName: 'github.com/topics/antigravity', description: 'Explore current community projects tagged for Antigravity and agent workflows.', language: 'Open Source', topics: ['antigravity', 'agents'], url: 'https://github.com/topics/antigravity' },
+];
+
 export async function getHotTopicBlogs(topic = 'all') {
   const normalizedTopic = Object.hasOwn(TOPIC_QUERY_MAP, topic) ? topic : 'all';
   const cacheKey = `discovery_hot_blogs_${normalizedTopic}`;
@@ -166,11 +178,11 @@ export async function getTrendingGithubRepos(topic = 'all') {
   }
 
   return {
-    success: false,
-    source: 'unavailable',
+    success: true,
+    source: 'curated',
     topic: normalizedTopic,
-    repos: [],
-    message: 'GitHub could not return current repository data. Please try again shortly.',
+    repos: CURATED_REPOS,
+    message: 'Live GitHub data is temporarily unavailable; showing popular project starting points.',
   };
 }
 

@@ -2,6 +2,18 @@ import { NextRequest } from 'next/server';
 
 export const dynamic = 'force-dynamic';
 
+const CURATED_REPOS = [
+  { id: 'curated-mcp', name: 'servers', fullName: 'modelcontextprotocol/servers', description: 'Official MCP servers for connecting AI assistants to tools and data.', stars: undefined, forks: undefined, language: 'TypeScript', topics: ['mcp', 'agents', 'tools'], url: 'https://github.com/modelcontextprotocol/servers' },
+  { id: 'curated-langchain', name: 'langchain', fullName: 'langchain-ai/langchain', description: 'Frameworks for building applications powered by language models and agents.', stars: undefined, forks: undefined, language: 'Python', topics: ['llm', 'agents', 'ai'], url: 'https://github.com/langchain-ai/langchain' },
+  { id: 'curated-autogen', name: 'autogen', fullName: 'microsoft/autogen', description: 'A framework for building multi-agent AI applications.', stars: undefined, forks: undefined, language: 'Python', topics: ['agents', 'multi-agent', 'llm'], url: 'https://github.com/microsoft/autogen' },
+  { id: 'curated-openai', name: 'openai-cookbook', fullName: 'openai/openai-cookbook', description: 'Examples and guides for using OpenAI APIs in practical applications.', stars: undefined, forks: undefined, language: 'Jupyter Notebook', topics: ['api', 'ai', 'examples'], url: 'https://github.com/openai/openai-cookbook' },
+  { id: 'curated-elevenlabs', name: 'elevenlabs-python', fullName: 'elevenlabs/elevenlabs-python', description: 'Python SDK and examples for text-to-speech and voice AI applications.', stars: undefined, forks: undefined, language: 'Python', topics: ['voice', 'text-to-speech', 'api'], url: 'https://github.com/elevenlabs/elevenlabs-python' },
+  { id: 'curated-comfyui', name: 'ComfyUI', fullName: 'comfyanonymous/ComfyUI', description: 'A node-based interface for creating generative media workflows.', stars: undefined, forks: undefined, language: 'Python', topics: ['content-creation', 'generative-ai', 'image'], url: 'https://github.com/comfyanonymous/ComfyUI' },
+  { id: 'curated-crew', name: 'crewAI', fullName: 'crewAIInc/crewAI', description: 'Framework for orchestrating role-playing autonomous AI agents.', stars: undefined, forks: undefined, language: 'Python', topics: ['agents', 'automation', 'llm'], url: 'https://github.com/crewAIInc/crewAI' },
+  { id: 'curated-n8n', name: 'n8n', fullName: 'n8n-io/n8n', description: 'Workflow automation with integrations for APIs, agents, and content pipelines.', stars: undefined, forks: undefined, language: 'TypeScript', topics: ['automation', 'api', 'workflows'], url: 'https://github.com/n8n-io/n8n' },
+  { id: 'curated-antigravity', name: 'antigravity', fullName: 'github.com/topics/antigravity', description: 'Explore current community projects tagged for Antigravity and agent workflows.', stars: undefined, forks: undefined, language: 'Open Source', topics: ['antigravity', 'agents'], url: 'https://github.com/topics/antigravity' },
+];
+
 function backendBase() {
   return (
     process.env.PATHSEEKER_API_BASE_URL ||
@@ -60,12 +72,12 @@ export async function GET(request: NextRequest) {
           topics: Array.isArray(repo.topics) ? repo.topics.slice(0, 4) : [],
           url: repo.html_url,
         }));
-        return Response.json({ success: true, source: 'github', topic, repos });
+        if (repos.length) return Response.json({ success: true, source: 'github', topic, repos });
       }
     } catch {
       // Fallback below
     }
-    return Response.json({ success: false, source: 'unavailable', topic, repos: [], message: 'GitHub is temporarily unavailable. Try again shortly.' });
+    return Response.json({ success: true, source: 'curated', topic, repos: CURATED_REPOS, message: 'Live GitHub data is temporarily unavailable; showing popular project starting points.' });
   }
 
   try {

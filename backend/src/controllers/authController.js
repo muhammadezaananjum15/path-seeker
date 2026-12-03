@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { User } from '../models/User.js';
 import { Profile } from '../models/Profile.js';
 import { generateOtp } from '../utils/generateOtp.js';
@@ -12,9 +13,21 @@ const secret = (name) => {
 };
 
 const issueTokens = (user) => ({
-  accessToken: jwt.sign({ id: String(user._id) }, secret('JWT_ACCESS_SECRET'), { expiresIn: process.env.JWT_ACCESS_EXPIRY || '15m' }),
-  refreshToken: jwt.sign({ id: String(user._id) }, secret('JWT_REFRESH_SECRET'), { expiresIn: process.env.JWT_REFRESH_EXPIRY || '7d' }),
+  accessToken: jwt.sign({ id: String(user._id), jti: randomUUID() }, secret('JWT_ACCESS_SECRET'), { expiresIn: process.env.JWT_ACCESS_EXPIRY || '15m' }),
+  refreshToken: jwt.sign({ id: String(user._id), jti: randomUUID() }, secret('JWT_REFRESH_SECRET'), { expiresIn: process.env.JWT_REFRESH_EXPIRY || '7d' }),
 });
+
+const hashRefreshToken = (token) => createHash('sha256').update(token).digest('hex');
+const matchesRefreshToken = async (token, storedHash) => {
+  if (!storedHash) return false;
+  // Accept existing bcrypt hashes during deployment, then replace them with
+  // full-length SHA-256 digests at the next successful rotation.
+  if (storedHash.startsWith('$2')) return bcrypt.compare(token, storedHash);
+  const digest = hashRefreshToken(token);
+  const expected = Buffer.from(storedHash, 'hex');
+  const actual = Buffer.from(digest, 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+};
 
 const cookieOptions = (maxAge) => ({
   httpOnly: true,
@@ -103,7 +116,7 @@ export const verifyOtp = async (req, res, next) => {
     user.otp = null;
     user.otpExpiry = null;
     const tokens = issueTokens(user);
-    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
     user.refreshToken = null;
     await user.save();
     setTokenCookies(res, tokens);
@@ -143,7 +156,7 @@ export const login = async (req, res, next) => {
     if (!user.isVerified) return res.status(403).json({ success: false, message: 'Verify your email before logging in.' });
 
     const tokens = issueTokens(user);
-    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
     user.refreshToken = null;
     user.lastLogin = new Date();
     await user.save();
@@ -166,13 +179,13 @@ export const refreshToken = async (req, res) => {
 
     // Compare the stored token hash, then rotate with a compare-and-swap update.
     // The conditional update prevents two simultaneous uses from minting sessions.
-    const hashedMatch = user.refreshTokenHash && await bcrypt.compare(token, user.refreshTokenHash);
+    const hashedMatch = await matchesRefreshToken(token, user.refreshTokenHash);
     const legacyMatch = !hashedMatch && user.refreshToken === token;
     if (!hashedMatch && !legacyMatch) {
       return res.status(401).json({ success: false, message: 'Invalid refresh token.' });
     }
     const tokens = issueTokens(user);
-    const nextHash = await bcrypt.hash(tokens.refreshToken, 10);
+    const nextHash = hashRefreshToken(tokens.refreshToken);
     const rotationFilter = hashedMatch
       ? { _id: user._id, refreshTokenHash: user.refreshTokenHash }
       : { _id: user._id, refreshToken: token };

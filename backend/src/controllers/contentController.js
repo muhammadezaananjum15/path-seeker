@@ -83,7 +83,10 @@ export const getAllContent = async (req, res, next) => {
 
 export const getContentById = async (req, res, next) => {
   try {
-    const content = await Content.findById(req.params.id).populate('author', 'name email role');
+    const query = req.user?.role === 'admin'
+      ? Content.findById(req.params.id)
+      : Content.findOne({ _id: req.params.id, status: 'published' });
+    const content = await query.populate('author', 'name email role');
     if (!content) {
       return res.status(404).json({ success: false, message: 'Content item not found.' });
     }

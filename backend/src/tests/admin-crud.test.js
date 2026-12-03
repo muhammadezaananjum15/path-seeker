@@ -20,6 +20,11 @@ let baseUrl;
 let adminToken;
 let studentToken;
 
+function accessCookie(response) {
+  const cookie = response.headers.get('set-cookie') || '';
+  return cookie.match(/(?:^|[,;]\s*)accessToken=([^;,]+)/)?.[1];
+}
+
 before(async () => {
   mongo = await MongoMemoryServer.create();
   process.env.MONGO_URI = mongo.getUri('pathseeker_admin_test');
@@ -51,14 +56,14 @@ before(async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'admin-crud@pathseeker.test', password: 'PathSeeker@Admin2026!' }),
   });
-  adminToken = (await adminLogin.json()).accessToken;
+  adminToken = accessCookie(adminLogin);
 
   const studentLogin = await fetch(`${baseUrl}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'student-crud@pathseeker.test', password: 'StudentPass123456!' }),
   });
-  studentToken = (await studentLogin.json()).accessToken;
+  studentToken = accessCookie(studentLogin);
 });
 
 after(async () => {
@@ -138,6 +143,25 @@ test('admin can perform full CRUD on content/blogs', async () => {
     headers: { Authorization: `Bearer ${adminToken}` },
   });
   assert.equal(delRes.status, 200);
+});
+
+test('public jobs and blog APIs read database content and hide drafts', async () => {
+  const { Content } = await import('../models/Content.js');
+  const published = await Content.create({ title: 'Published field note', body: 'A public guide.', status: 'published' });
+  const draft = await Content.create({ title: 'Private draft', body: 'Not ready to publish.', status: 'draft' });
+
+  const jobs = await fetch(`${baseUrl}/jobs`);
+  assert.equal(jobs.status, 200);
+  assert.ok(Array.isArray((await jobs.json()).careers));
+
+  const blogs = await fetch(`${baseUrl}/blogs`);
+  assert.equal(blogs.status, 200);
+  assert.ok((await blogs.json()).articles.some((item) => String(item._id) === String(published._id)));
+
+  const publishedArticle = await fetch(`${baseUrl}/blogs/${published._id}`);
+  assert.equal(publishedArticle.status, 200);
+  const hiddenDraft = await fetch(`${baseUrl}/blogs/${draft._id}`);
+  assert.equal(hiddenDraft.status, 404);
 });
 
 test('admin can store encrypted API keys in MongoDB without exposing plaintext', async () => {

@@ -13,12 +13,12 @@ type HotBlog = {
 };
 
 type TrendingRepo = {
-  id: number;
+  id: number | string;
   name: string;
   fullName: string;
   description: string;
-  stars: number;
-  forks: number;
+  stars?: number;
+  forks?: number;
   language?: string;
   topics?: string[];
   url: string;
@@ -40,8 +40,8 @@ const REPO_TOPICS = [
   { id: 'data', label: 'Data & ML' },
 ];
 
-function formatCount(value: number) {
-  if (!Number.isFinite(value)) return '0';
+function formatCount(value?: number) {
+  if (value === undefined || !Number.isFinite(value)) return 'Popular';
   if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
   return String(value);
 }

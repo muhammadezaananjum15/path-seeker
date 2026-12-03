@@ -36,6 +36,8 @@ import publicApiRoutes from './routes/publicApiRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
 import contentRoutes from './routes/contentRoutes.js';
 import careerPathRoutes from './routes/careerPathRoutes.js';
+import jobRoutes from './routes/jobRoutes.js';
+import blogRoutes from './routes/blogRoutes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const app = express();
@@ -200,12 +202,14 @@ app.get('/api/health', async (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/careers', careerRoutes);
+app.use('/api/jobs', jobRoutes);
 app.use('/api/career-path', careerPathRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/multimedia', multimediaRoutes);
 app.use('/api/stories', storyRoutes);
 app.use('/api/resources', resourceRoutes);
 app.use('/api/articles', articleRoutes);
+app.use('/api/blogs', blogRoutes);
 app.use('/api/content', contentRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/chatbot', chatbotRoutes);

@@ -156,9 +156,37 @@ function authConfigurationError() {
 
 function signTokens(userId: string) {
   return {
-    accessToken: jwt.sign({ id: userId }, jwtSecret('JWT_ACCESS_SECRET'), { algorithm: 'HS256', expiresIn: '15m' }),
-    refreshToken: jwt.sign({ id: userId }, jwtSecret('JWT_REFRESH_SECRET'), { algorithm: 'HS256', expiresIn: '7d' }),
+    accessToken: jwt.sign({ id: userId, jti: crypto.randomUUID() }, jwtSecret('JWT_ACCESS_SECRET'), { algorithm: 'HS256', expiresIn: '15m' }),
+    refreshToken: jwt.sign({ id: userId, jti: crypto.randomUUID() }, jwtSecret('JWT_REFRESH_SECRET'), { algorithm: 'HS256', expiresIn: '7d' }),
   };
+}
+
+function hashRefreshToken(token: string) {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function authCookie(name: string, value: string, maxAge: number) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+function jsonWithAuthCookies(payload: unknown, tokens: { accessToken: string; refreshToken: string }, status = 200) {
+  const response = Response.json(payload, { status });
+  response.headers.append('Set-Cookie', authCookie('accessToken', tokens.accessToken, 900));
+  response.headers.append('Set-Cookie', authCookie('refreshToken', tokens.refreshToken, 604800));
+  return response;
+}
+
+function jsonWithClearedAuthCookies(payload: unknown) {
+  const response = Response.json(payload);
+  response.headers.append('Set-Cookie', authCookie('accessToken', '', 0));
+  response.headers.append('Set-Cookie', authCookie('refreshToken', '', 0));
+  return response;
+}
+
+async function matchesRefreshToken(token: string, storedHash: string) {
+  if (storedHash.startsWith('$2')) return bcrypt.compare(token, storedHash);
+  return hashRefreshToken(token) === storedHash;
 }
 
 async function authenticateRequest(request: NextRequest): Promise<UserDoc | null> {
@@ -265,15 +293,15 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
     user.isVerified = true;
     user.otpCode = null;
     user.otpExpiresAt = null;
-    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
     await user.save();
 
-    return Response.json({
+    return jsonWithAuthCookies({
       success: true,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
-    });
+    }, tokens);
   }
 
   if (action === 'resend-otp') {
@@ -305,14 +333,14 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
       return Response.json({ success: false, message: 'Please verify your email first.' }, { status: 403 });
     }
     const tokens = signTokens(String(user._id));
-    user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+    user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
     await user.save();
-    return Response.json({
+    return jsonWithAuthCookies({
       success: true,
       accessToken: tokens.accessToken,
       refreshToken: tokens.refreshToken,
       user: { id: user._id, name: user.name, email: user.email, role: user.role },
-    });
+    }, tokens);
   }
 
   if (action === 'refresh') {
@@ -323,14 +351,14 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
       const decoded = jwt.verify(refreshToken, jwtSecret('JWT_REFRESH_SECRET'), { algorithms: ['HS256'] }) as { id?: string };
       if (!decoded.id) throw new Error('Invalid refresh token.');
       const user = await User.findById(decoded.id).select('+refreshTokenHash');
-      if (!user?.refreshTokenHash || user.isBanned || !(await bcrypt.compare(refreshToken, user.refreshTokenHash))) {
+      if (!user?.refreshTokenHash || user.isBanned || !(await matchesRefreshToken(refreshToken, user.refreshTokenHash))) {
         return Response.json({ success: false, message: 'Invalid refresh token.' }, { status: 401 });
       }
 
       const tokens = signTokens(String(user._id));
-      user.refreshTokenHash = await bcrypt.hash(tokens.refreshToken, 10);
+      user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
       await user.save();
-      return Response.json({ success: true, ...tokens });
+      return jsonWithAuthCookies({ success: true, ...tokens }, tokens);
     } catch {
       return Response.json({ success: false, message: 'Invalid or expired refresh token.' }, { status: 401 });
     }
@@ -350,7 +378,7 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
       storedUser.refreshTokenHash = null;
       await storedUser.save();
     }
-    return Response.json({ success: true, message: 'Signed out.' });
+    return jsonWithClearedAuthCookies({ success: true, message: 'Signed out.' });
   }
 
   return Response.json({ success: false, message: 'Action unavailable in serverless fallback.' }, { status: 400 });
@@ -396,6 +424,22 @@ export async function handleCareerPathDirect(request: NextRequest, id?: string):
   if (request.method === 'GET' && !id) {
     const assessments = await Assessment.find({ userId: user._id }).sort({ createdAt: -1 }).limit(50).lean();
     return Response.json({ success: true, assessments });
+  }
+  if (id && request.method === 'GET') {
+    const assessment = await Assessment.findOne({ _id: id, userId: user._id }).lean();
+    return assessment
+      ? Response.json({ success: true, assessment })
+      : Response.json({ success: false, message: 'Career map not found.' }, { status: 404 });
+  }
+  if (id && request.method === 'PATCH') {
+    const body = (await request.json().catch(() => ({}))) as { title?: string; reflection?: string };
+    const update: { title?: string; reflection?: string } = {};
+    if (typeof body.title === 'string') update.title = body.title.trim().slice(0, 80) || 'My career map';
+    if (typeof body.reflection === 'string') update.reflection = body.reflection.trim().slice(0, 1000);
+    const assessment = await Assessment.findOneAndUpdate({ _id: id, userId: user._id }, update, { new: true }).lean();
+    return assessment
+      ? Response.json({ success: true, assessment })
+      : Response.json({ success: false, message: 'Career map not found.' }, { status: 404 });
   }
   if (id && request.method === 'DELETE') {
     await Assessment.findOneAndDelete({ _id: id, userId: user._id });

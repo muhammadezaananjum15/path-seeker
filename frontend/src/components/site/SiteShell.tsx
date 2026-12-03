@@ -90,7 +90,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <nav className={menuOpen ? 'nav is-open' : 'nav'} aria-label="Main navigation">
         {navigation.map((item) => <Link key={item.href} href={item.href} aria-current={pathname === item.href ? 'page' : undefined}>{item.label}</Link>)}
         <span className="nav-divider" />
-        {account ? <><Link href="/account" className="nav-account">{account.name}</Link><button type="button" className="nav-text-button" onClick={signOut}>Sign out</button></> : <><Link href="/login" className="nav-auth">Sign in</Link><Link href="/register" className="nav-auth">Create account</Link></>}
+        {account ? <><Link href="/dashboard" className="nav-account">{account.name}</Link><button type="button" className="nav-text-button" onClick={signOut}>Sign out</button></> : <><Link href="/login" className="nav-auth">Sign in</Link><Link href="/register" className="nav-auth">Create account</Link></>}
       </nav>
       <button className="menu-button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-label={menuOpen ? 'Close menu' : 'Open menu'}><i /><i /></button>
     </header>

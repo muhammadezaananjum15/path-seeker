@@ -29,6 +29,18 @@ type ForemArticle = {
   user?: { name?: string; username?: string; profile_image_90?: string };
 };
 
+// A small, safe fallback keeps the page useful when Remotive is rate-limited
+// or temporarily unavailable. These are search starting points, so the user
+// should always open the linked source for current status and requirements.
+const FALLBACK_JOBS: RemotiveJob[] = [
+  { id: -1, title: 'Software Engineering roles', company_name: 'GitHub Jobs search', category: 'Software Development', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=software%20engineer&f_WT=2', tags: ['developer', 'software'] },
+  { id: -2, title: 'Data and AI roles', company_name: 'LinkedIn Jobs search', category: 'Data Science', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=data%20ai&f_WT=2', tags: ['data', 'ai', 'research'] },
+  { id: -3, title: 'Product and UX roles', company_name: 'LinkedIn Jobs search', category: 'Design & Product', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=product%20designer&f_WT=2', tags: ['design', 'product', 'ux'] },
+  { id: -4, title: 'Cloud and DevOps roles', company_name: 'LinkedIn Jobs search', category: 'DevOps', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=cloud%20devops&f_WT=2', tags: ['cloud', 'devops', 'automation'] },
+  { id: -5, title: 'Cybersecurity roles', company_name: 'LinkedIn Jobs search', category: 'Security', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=cybersecurity&f_WT=2', tags: ['security', 'systems'] },
+  { id: -6, title: 'Technical writing and education roles', company_name: 'LinkedIn Jobs search', category: 'Education & Writing', job_type: 'Full-time', candidate_required_location: 'Remote', url: 'https://www.linkedin.com/jobs/search/?keywords=technical%20writer&f_WT=2', tags: ['writer', 'education', 'content'] },
+];
+
 const keys = Object.keys(PATHS) as PathKey[];
 
 function getPriorities(value: string | null): PathKey[] {
@@ -93,12 +105,18 @@ export async function GET(request: NextRequest) {
     cachedJson<ForemArticle[]>(articleUrl.toString(), [], { 'User-Agent': 'PathSeeker Career Guide (https://pathseeker.co)' }),
   ]);
 
-  const jobs = (jobsData.jobs || [])
+  let jobs = (jobsData.jobs || [])
     .map((job) => ({ ...job, match: roleScore(job, priorities) }))
     .filter((job) => job.match > 0)
     .sort((a, b) => b.match - a.match)
     .slice(0, 6)
     .map(({ description: _description, ...job }) => job);
+
+  if (jobs.length === 0) {
+    jobs = FALLBACK_JOBS
+      .map((job) => ({ ...job, match: roleScore(job, priorities) }))
+      .sort((a, b) => b.match - a.match);
+  }
 
   const articles = articleData
     .map((article) => ({ ...article, match: articleScore(article, priorities) }))
@@ -109,6 +127,6 @@ export async function GET(request: NextRequest) {
     priorities: priorities.map((key) => ({ key, ...PATHS[key] })),
     articles,
     jobs,
-    sources: { articles: 'DEV Community', jobs: 'Remotive' },
+    sources: { articles: 'DEV Community', jobs: jobsData.jobs?.length ? 'Remotive' : 'PathSeeker curated fallback' },
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
