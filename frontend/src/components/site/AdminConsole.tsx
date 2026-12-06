@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
-type Tab = 'careers' | 'content' | 'users' | 'feedback' | 'keys';
+type Tab = 'careers' | 'content' | 'resources' | 'users' | 'feedback' | 'keys';
 
 type CareerItem = {
   _id: string;
@@ -20,6 +20,8 @@ type ContentItem = {
   body: string;
   status?: string;
 };
+
+type ResourceItem = { _id: string; title: string; resourceKind?: string; category: string; description: string; fileUrl?: string; officialUrl?: string; provider?: string; primaryLanguage?: string; technologies?: string[]; credentialType?: string; costNotes?: string; prerequisites?: string; fileType?: string; tags?: string[]; skills?: string[]; careers?: string[]; difficulty?: string };
 
 type UserItem = {
   _id: string;
@@ -41,7 +43,6 @@ type KeyItem = {
   service: string;
   source: string;
   configured: boolean;
-  maskedPreview: string;
 };
 
 export function AdminConsole() {
@@ -65,6 +66,10 @@ export function AdminConsole() {
   const [contents, setContents] = useState<ContentItem[]>([]);
   const [editingContentId, setEditingContentId] = useState<string | null>(null);
   const [contentForm, setContentForm] = useState({ title: '', category: 'Career Guide', body: '', status: 'published' });
+
+  const [resources, setResources] = useState<ResourceItem[]>([]);
+  const [editingResourceId, setEditingResourceId] = useState<string | null>(null);
+  const [resourceForm, setResourceForm] = useState({ title: '', resourceKind: 'document', category: 'Learning Resources', description: '', fileUrl: '', officialUrl: '', provider: '', primaryLanguage: '', technologies: '', credentialType: '', costNotes: '', prerequisites: '', tags: '', skills: '', careers: '', difficulty: 'Unspecified' });
 
   const [users, setUsers] = useState<UserItem[]>([]);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>([]);
@@ -104,6 +109,11 @@ export function AdminConsole() {
       } else if (currentTab === 'content') {
         const data = await apiFetch('content');
         setContents((data.content as ContentItem[]) || (data.contents as ContentItem[]) || []);
+      } else if (currentTab === 'resources') {
+        const response = await fetch('/api/resources?limit=100', { cache: 'no-store' });
+        const data = await response.json() as { resources?: ResourceItem[]; message?: string };
+        if (!response.ok) throw new Error(data.message || 'Could not load resources.');
+        setResources(data.resources || []);
       } else if (currentTab === 'users') {
         const data = await apiFetch('users');
         setUsers((data.users as UserItem[]) || []);
@@ -192,6 +202,46 @@ export function AdminConsole() {
     }
   }
 
+  async function resourceRequest(path: string, options: RequestInit = {}) {
+    const headers = new Headers(options.headers || {});
+    if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    const response = await fetch(`/api/resources${path}`, { ...options, headers });
+    const data = await response.json() as { message?: string; resource?: ResourceItem; results?: Array<{ error?: string }> };
+    if (!response.ok) throw new Error(data.message || 'Resource request failed.');
+    return data;
+  }
+
+  async function saveResource(e: FormEvent) {
+    e.preventDefault(); setStatusMsg(''); setErrorMsg('');
+    const payload = { ...resourceForm, fileType: 'Link', tags: resourceForm.tags.split(',').map((tag) => tag.trim()).filter(Boolean), skills: resourceForm.skills.split(',').map((tag) => tag.trim()).filter(Boolean), careers: resourceForm.careers.split(',').map((tag) => tag.trim()).filter(Boolean), technologies: resourceForm.technologies.split(',').map((tag) => tag.trim()).filter(Boolean) };
+    try {
+      await resourceRequest(editingResourceId ? `/${editingResourceId}` : '', { method: editingResourceId ? 'PUT' : 'POST', body: JSON.stringify(payload) });
+      setStatusMsg(editingResourceId ? 'Resource updated.' : 'Resource added.'); setEditingResourceId(null);
+      setResourceForm({ title: '', resourceKind: 'document', category: 'Learning Resources', description: '', fileUrl: '', officialUrl: '', provider: '', primaryLanguage: '', technologies: '', credentialType: '', costNotes: '', prerequisites: '', tags: '', skills: '', careers: '', difficulty: 'Unspecified' });
+      await loadTab('resources');
+    } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Resource could not be saved.'); }
+  }
+
+  async function importResourcePdfs() {
+    setStatusMsg('Importing source PDFs…'); setErrorMsg('');
+    try {
+      const data = await resourceRequest('/ingest', { method: 'POST' });
+      const failed = data.results?.filter((item) => item.error).length || 0;
+      setStatusMsg(`PDF import finished${failed ? ` with ${failed} file${failed === 1 ? '' : 's'} that need attention` : ''}.`);
+      await loadTab('resources');
+    } catch (error) { setErrorMsg(error instanceof Error ? error.message : 'PDF import failed.'); setStatusMsg(''); }
+  }
+
+  async function reprocessResource(id: string) {
+    try { await resourceRequest(`/${id}/reprocess`, { method: 'POST' }); setStatusMsg('PDF text and search chunks were refreshed.'); await loadTab('resources'); }
+    catch (error) { setErrorMsg(error instanceof Error ? error.message : 'PDF could not be reprocessed.'); }
+  }
+
+  async function removeResource(id: string) {
+    try { await resourceRequest(`/${id}`, { method: 'DELETE' }); setStatusMsg('Resource deleted.'); await loadTab('resources'); }
+    catch (error) { setErrorMsg(error instanceof Error ? error.message : 'Resource could not be deleted.'); }
+  }
+
   async function toggleBan(id: string) {
     try {
       await apiFetch(`users/${id}/toggle-ban`, { method: 'PATCH' });
@@ -254,7 +304,7 @@ export function AdminConsole() {
           <h1>Platform <span>Control.</span></h1>
         </div>
         <div className="topic-pills">
-          {(['careers', 'content', 'users', 'feedback', 'keys'] as Tab[]).map((item) => (
+          {(['careers', 'content', 'resources', 'users', 'feedback', 'keys'] as Tab[]).map((item) => (
             <button key={item} type="button" className={tab === item ? 'is-active' : ''} onClick={() => setTab(item)}>
               {item.toUpperCase()}
             </button>
@@ -320,6 +370,41 @@ export function AdminConsole() {
         </section>
       )}
 
+      {tab === 'resources' && (
+        <section className="admin-section">
+          <div className="admin-form">
+            <h2>PDF library and learning resources</h2>
+            <p>Import PDFs from the configured source directory. Original PDFs stay in file storage; extracted content and searchable sections are kept in MongoDB.</p>
+            <button type="button" onClick={() => void importResourcePdfs()}>IMPORT / REFRESH SOURCE PDFS</button>
+          </div>
+          <form className="admin-form" onSubmit={saveResource}>
+            <h2>{editingResourceId ? 'Edit resource' : 'Add a link resource'}</h2>
+            <input required placeholder="Resource or repository name" value={resourceForm.title} onChange={(e) => setResourceForm({ ...resourceForm, title: e.target.value })} />
+            <select value={resourceForm.resourceKind} onChange={(e) => setResourceForm({ ...resourceForm, resourceKind: e.target.value })}><option value="document">PDF / document</option><option value="repository">GitHub repository</option><option value="certification">Exam certification</option><option value="course">Course or learning credential</option><option value="documentation">Talk or reference link</option></select>
+            <input required placeholder="Category (e.g. GitHub Projects, AI Learning)" value={resourceForm.category} onChange={(e) => setResourceForm({ ...resourceForm, category: e.target.value })} />
+            <textarea required placeholder="Verified description and practical use" value={resourceForm.description} onChange={(e) => setResourceForm({ ...resourceForm, description: e.target.value })} />
+            <input placeholder="Official repository / provider URL" value={resourceForm.fileUrl} onChange={(e) => setResourceForm({ ...resourceForm, fileUrl: e.target.value })} />
+            <input placeholder="Canonical official URL (if different)" value={resourceForm.officialUrl} onChange={(e) => setResourceForm({ ...resourceForm, officialUrl: e.target.value })} />
+            <input placeholder="Provider or organization" value={resourceForm.provider} onChange={(e) => setResourceForm({ ...resourceForm, provider: e.target.value })} />
+            <input placeholder="Primary language (repositories)" value={resourceForm.primaryLanguage} onChange={(e) => setResourceForm({ ...resourceForm, primaryLanguage: e.target.value })} />
+            <input placeholder="Technology tags (comma separated)" value={resourceForm.technologies} onChange={(e) => setResourceForm({ ...resourceForm, technologies: e.target.value })} />
+            <input placeholder="Credential type (e.g. exam certification)" value={resourceForm.credentialType} onChange={(e) => setResourceForm({ ...resourceForm, credentialType: e.target.value })} />
+            <input placeholder="Price / access notes" value={resourceForm.costNotes} onChange={(e) => setResourceForm({ ...resourceForm, costNotes: e.target.value })} />
+            <input placeholder="Prerequisites" value={resourceForm.prerequisites} onChange={(e) => setResourceForm({ ...resourceForm, prerequisites: e.target.value })} />
+            <input placeholder="Skills (comma separated)" value={resourceForm.skills} onChange={(e) => setResourceForm({ ...resourceForm, skills: e.target.value })} />
+            <input placeholder="Related careers (comma separated)" value={resourceForm.careers} onChange={(e) => setResourceForm({ ...resourceForm, careers: e.target.value })} />
+            <input placeholder="Topics (comma separated)" value={resourceForm.tags} onChange={(e) => setResourceForm({ ...resourceForm, tags: e.target.value })} />
+            <select value={resourceForm.difficulty} onChange={(e) => setResourceForm({ ...resourceForm, difficulty: e.target.value })}><option>Unspecified</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Mixed</option></select>
+            <button type="submit">{editingResourceId ? 'SAVE RESOURCE' : 'ADD RESOURCE'}</button>
+            {editingResourceId && <button type="button" onClick={() => { setEditingResourceId(null); setResourceForm({ title: '', resourceKind: 'document', category: 'Learning Resources', description: '', fileUrl: '', officialUrl: '', provider: '', primaryLanguage: '', technologies: '', credentialType: '', costNotes: '', prerequisites: '', tags: '', skills: '', careers: '', difficulty: 'Unspecified' }); }}>CANCEL EDIT</button>}
+          </form>
+          <section className="admin-list">
+            {resources.map((resource) => <article className="admin-row" key={resource._id}><div><strong>{resource.title}</strong><span>{resource.resourceKind || resource.fileType || 'Link'} · {resource.category}{resource.difficulty ? ` · ${resource.difficulty}` : ''}</span><p>{resource.description}</p><Link href={resource.fileUrl || `/api/resources/${resource._id}`} target="_blank">VIEW SOURCE ↗</Link></div><div className="admin-row-actions">{resource.fileType === 'PDF' && <button type="button" onClick={() => void reprocessResource(resource._id)}>REPROCESS</button>}<button type="button" onClick={() => { setEditingResourceId(resource._id); setResourceForm({ title: resource.title, resourceKind: resource.resourceKind || 'document', category: resource.category, description: resource.description, fileUrl: resource.fileUrl || '', officialUrl: resource.officialUrl || '', provider: resource.provider || '', primaryLanguage: resource.primaryLanguage || '', technologies: (resource.technologies || []).join(', '), credentialType: resource.credentialType || '', costNotes: resource.costNotes || '', prerequisites: resource.prerequisites || '', tags: (resource.tags || []).join(', '), skills: (resource.skills || []).join(', '), careers: (resource.careers || []).join(', '), difficulty: resource.difficulty || 'Unspecified' }); }}>EDIT</button><button type="button" onClick={() => void removeResource(resource._id)}>DELETE</button></div></article>)}
+            {!resources.length && <p>No resources have been imported yet.</p>}
+          </section>
+        </section>
+      )}
+
       {tab === 'users' && (
         <section className="admin-list">
           {users.map((u) => (
@@ -353,7 +438,7 @@ export function AdminConsole() {
             <article key={k.service} className="admin-row admin-key-row">
               <div>
                 <strong>{k.service}</strong>
-                <span>{k.configured ? `ACTIVE (${k.source.toUpperCase()}) · ${k.maskedPreview}` : 'NOT CONFIGURED'}</span>
+                <span>{k.configured ? `ACTIVE (${k.source.toUpperCase()})` : 'NOT CONFIGURED'}</span>
               </div>
               <div className="admin-key-controls">
                 <input

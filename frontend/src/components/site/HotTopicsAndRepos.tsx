@@ -160,7 +160,7 @@ export function HotTopicsAndRepos() {
         ) : repos.length ? (
           <div className="repo-grid">
             {repos.map((repo) => (
-              <a href={repo.url} target="_blank" rel="noreferrer" className="repo-card" key={repo.id}>
+              <article className="repo-card" key={repo.id}>
                 <div className="repo-card-top">
                   <span className="repo-lang">{repo.language || 'Open Source'}</span>
                   <div className="repo-stats">
@@ -175,7 +175,8 @@ export function HotTopicsAndRepos() {
                     {repo.topics.map((topic) => <span key={topic}>{topic}</span>)}
                   </div>
                 )}
-              </a>
+                <a className="repo-view-link" href={repo.url} target="_blank" rel="noreferrer" aria-label={`View ${repo.fullName} repository on GitHub`}>View repository <span aria-hidden="true">↗</span></a>
+              </article>
             ))}
           </div>
         ) : (

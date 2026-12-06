@@ -49,7 +49,6 @@ export const getServiceKeys = async (_req, res, next) => {
         service,
         source: dbEntry ? 'database' : hasEnv ? 'env' : 'unset',
         configured: Boolean(dbEntry || hasEnv),
-        maskedPreview: dbEntry ? dbEntry.maskedPreview : hasEnv ? maskSecret(envValue) : '',
         updatedAt: dbEntry?.updatedAt || null,
       };
     });
@@ -83,7 +82,6 @@ export const upsertServiceKey = async (req, res, next) => {
         service: record.service,
         source: 'database',
         configured: true,
-        maskedPreview: record.maskedPreview,
         updatedAt: record.updatedAt,
       },
     });

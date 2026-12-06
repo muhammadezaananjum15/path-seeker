@@ -16,21 +16,24 @@ export function Recommendations({ priorities = defaultPriorities, show = 'both',
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
     setLoading(true);
     setFailed(false);
-    fetch(`/api/recommendations?priorities=${priorities.join(',')}`, { signal: controller.signal })
+    fetch(`/api/recommendations?priorities=${priorities.join(',')}`)
       .then(async (response) => {
         if (!response.ok) throw new Error('The recommendations could not load.');
         return response.json() as Promise<Feed>;
       })
-      .then((data) => setFeed(data))
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name === 'AbortError') return;
-        setFailed(true);
+      .then((data) => {
+        if (active) setFeed(data);
       })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, [priorities.join(',')]);
 
   const articles = show !== 'jobs';

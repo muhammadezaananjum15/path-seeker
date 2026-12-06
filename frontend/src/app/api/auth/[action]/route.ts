@@ -13,8 +13,13 @@ async function forward(request: NextRequest, action: string) {
   if (!allowedActions.has(action)) {
     return Response.json({ success: false, message: 'Unknown account action.' }, { status: 404 });
   }
-  const proxied = await tryProxyToBackend(request, `auth/${action}`);
-  return proxied || handleAuthDirect(request, action);
+  try {
+    const proxied = await tryProxyToBackend(request, `auth/${action}`);
+    return proxied || await handleAuthDirect(request, action);
+  } catch (error) {
+    console.error(`[Auth API] ${action} failed (${error instanceof Error ? error.name : 'unknown error'}).`);
+    return Response.json({ success: false, message: 'The account service could not complete this request. If signup may have succeeded, try signing in with the same email before creating another account.' }, { status: 503 });
+  }
 }
 
 type RouteContext = { params: Promise<{ action: string }> };

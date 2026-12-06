@@ -338,3 +338,25 @@ test('creates, reads, updates, isolates, and deletes career path maps', async ()
   const invalid = await request('/api/career-path', { method: 'POST', token: tokens.student, body: JSON.stringify({ answers: [9] }) });
   assert.equal(invalid.response.status, 400);
 });
+
+test('searches indexed PDF sections and serves the full extracted document', async () => {
+  const { Resource } = await import('../models/Resource.js');
+  const { ResourceChunk } = await import('../models/ResourceChunk.js');
+  const resource = await Resource.create({
+    title: 'Python learning guide', category: 'Software Engineering', description: 'A guide to Python development.',
+    tags: ['Python'], skills: ['Python'], careers: ['Python Developer'], extractedContent: 'Complete document text for Python developers.',
+    sourceHash: 'resource-test-source-hash',
+  });
+  await ResourceChunk.create({ resourceId: resource._id, sourceHash: 'resource-test-source-hash', ordinal: 0, heading: 'Python development', text: 'Learn Python development by building a small data processing project.' });
+
+  const search = await request('/api/resources/search?q=python%20development');
+  assert.equal(search.response.status, 200);
+  assert.equal(search.body.results[0].resource.title, 'Python learning guide');
+
+  const detail = await request(`/api/resources/${resource._id}`);
+  assert.equal(detail.response.status, 200);
+  assert.equal(detail.body.resource.extractedContent, 'Complete document text for Python developers.');
+  assert.equal(detail.body.sections[0].text, 'Learn Python development by building a small data processing project.');
+  await ResourceChunk.deleteMany({ resourceId: resource._id });
+  await Resource.deleteOne({ _id: resource._id });
+});

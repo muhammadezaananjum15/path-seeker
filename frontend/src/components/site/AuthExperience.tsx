@@ -8,9 +8,10 @@ import { PATHS, PathKey } from '../../lib/assessment';
 type AuthUser = { id: string; name: string; email: string; role?: string; isVerified?: boolean };
 type SavedCareerMap = { _id: string; title: string; reflection: string; priorities: PathKey[]; createdAt: string };
 
-function saveSession(user: AuthUser) {
+function saveSession(user: AuthUser, accessToken?: string) {
   const account = { name: user.name, email: user.email, role: user.role };
   sessionStorage.setItem('pathseeker_account', JSON.stringify(account));
+  if (accessToken) sessionStorage.setItem('pathseeker_access_token', accessToken);
   window.dispatchEvent(new CustomEvent('pathseeker:account', { detail: account }));
 }
 
@@ -39,11 +40,11 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
           ? { name, email, password, role }
           : { email, password };
       const response = await fetch(`/api/auth/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      let data: { success?: boolean; message?: string; otp?: string; user?: AuthUser };
+      let data: { success?: boolean; message?: string; otp?: string; accessToken?: string; user?: AuthUser };
       try {
         data = await response.json();
       } catch {
-        throw new Error(`The account service returned an invalid response (${response.status}). Please try again.`);
+        throw new Error(`The account service returned an internal error (${response.status}). If signup may have completed, try signing in with the same email before retrying.`);
       }
       if (!response.ok || !data.success) throw new Error(data.message || 'We could not complete that request.');
       if (action === 'register') {
@@ -53,8 +54,8 @@ export function AuthExperience({ mode }: { mode: 'login' | 'register' }) {
         return;
       }
       if (!data.user) throw new Error('The account service did not return a user profile.');
-      saveSession(data.user);
-      router.push('/dashboard');
+      saveSession(data.user, data.accessToken);
+      router.push(data.user.role === 'admin' ? '/admin' : '/account');
       router.refresh();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Please try again.');

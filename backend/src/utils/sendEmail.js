@@ -3,8 +3,11 @@ import nodemailer from 'nodemailer';
 export const sendEmail = async ({ to, subject, html, text }) => {
   try {
     const emailHost = process.env.EMAIL_HOST || process.env.SMTP_HOST || 'smtp.gmail.com';
-    const emailUser = process.env.EMAIL_USER || process.env.SMTP_USER;
-    const emailPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+    const rawUser = process.env.EMAIL_USER || process.env.SMTP_USER;
+    const rawPass = process.env.EMAIL_PASS || process.env.SMTP_PASS;
+    const isPlaceholder = (v) => !v || v.includes('your_email') || v.includes('your_gmail') || v.includes('your_16_char');
+    const emailUser = isPlaceholder(rawUser) ? null : rawUser;
+    const emailPass = isPlaceholder(rawPass) ? null : rawPass;
     const emailPort = Number(process.env.EMAIL_PORT || process.env.SMTP_PORT) || 587;
 
     if (emailUser && emailPass) {

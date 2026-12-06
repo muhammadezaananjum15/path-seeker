@@ -1,4 +1,6 @@
 import { generateJson } from './aiClient.js';
+import { retrieveResourceChunks } from './resourceIngestion.js';
+import { Resource } from '../models/Resource.js';
 
 const pathKeys = ['handsOn', 'research', 'creative', 'people', 'enterprise', 'systems'];
 
@@ -86,7 +88,7 @@ const FALLBACK_CAREERS = {
   },
 };
 
-function buildFallbackPlan(priorities) {
+function buildFallbackPlan(priorities, resourceRecommendations = []) {
   const [first, second, third] = priorities.map((key) => pathLabels[key]);
   const guidance = `Your answers lean strongly toward ${first}, with ${second} and ${third} close behind. Roles that blend these strengths let you use AI as leverage while keeping human judgement, context, and execution at the center. Pick one role below, inspect two real job descriptions, and ship a focused 7-day project to test how the day-to-day work feels.`;
 
@@ -109,7 +111,7 @@ function buildFallbackPlan(priorities) {
     },
   ];
 
-  return { guidance, recommendedCareers, roadmap, guidanceProvider: 'rules' };
+  return { guidance, recommendedCareers, roadmap, guidanceProvider: 'rules', resourceRecommendations };
 }
 
 export async function generateCareerPathGuidance(priorities, scores) {
@@ -118,13 +120,43 @@ export async function generateCareerPathGuidance(priorities, scores) {
     .map((key) => `${pathLabels[key]} (${scores[key]}/100)`)
     .join(', ');
 
+  const dimensionTopics = {
+    handsOn: 'software development programming web projects', research: 'artificial intelligence data machine learning',
+    creative: 'product design user experience', people: 'communication teaching collaboration',
+    enterprise: 'product strategy business technology', systems: 'cloud infrastructure security automation',
+  };
+  const resourceQuery = `${ranked} ${priorities.slice(0, 3).map((key) => dimensionTopics[key]).join(' ')}`;
+  const matches = await retrieveResourceChunks(resourceQuery, priorities, 8);
+  const resourcesById = new Map();
+  for (const match of matches) {
+    const key = String(match.resourceId);
+    if (!resourcesById.has(key)) resourcesById.set(key, []);
+    resourcesById.get(key).push(match);
+  }
+  const metadata = resourcesById.size
+    ? await Resource.find({ _id: { $in: [...resourcesById.keys()] } }).select('title category tags skills careers difficulty').lean()
+    : [];
+  const resources = new Map(metadata.map((item) => [String(item._id), item]));
+  const resourceRecommendations = [...resourcesById.entries()].flatMap(([resourceId, chunks]) => {
+    const resource = resources.get(resourceId);
+    if (!resource) return [];
+    return chunks.slice(0, 2).map((chunk) => ({
+      resourceId, title: resource.title, category: resource.category, heading: chunk.heading,
+      excerpt: chunk.text.slice(0, 420), difficulty: resource.difficulty,
+      skills: resource.skills || [], careers: resource.careers || [], score: chunk.score || 0,
+    }));
+  }).slice(0, 6);
+  const retrievedContext = resourceRecommendations.map((resource) => `- ${resource.title} / ${resource.category} / ${resource.heading}: ${resource.excerpt}`).join('\n');
+
   const prompt = `You are a senior tech career strategist for PathSeeker.
 The user's top three work-interest dimensions from their 12-question assessment are: ${ranked}.
 All 6 dimension scores (0-100): ${JSON.stringify(scores)}.
+Retrieved PathSeeker resource excerpts (use only these source facts; do not invent resources or certifications):
+${retrievedContext || '(No matching library resources are currently indexed.)'}
 
 Return ONLY valid JSON (no markdown fences) matching this exact schema:
 {
-  "guidance": "3-4 concise, encouraging, practical sentences interpreting their specific combination of strengths and how to meet an AI-shaped job market.",
+  "guidance": "3-4 concise, encouraging, practical sentences interpreting their specific combination of strengths and how to meet an AI-shaped job market. Ground learning suggestions in the retrieved excerpts. If none are available, say the library has no matching resources yet.",
   "recommendedCareers": [
     {
       "title": "Specific role title",
@@ -163,11 +195,12 @@ Provide exactly 3 recommendedCareers and 3 roadmap items. Use realistic, explora
         })),
         roadmap: roadmap.map(({ phase, focus, action }) => ({ phase: phase.trim(), focus: focus.trim(), action: action.trim() })),
         guidanceProvider: aiResult.provider,
+        resourceRecommendations,
       };
     }
   } catch (error) {
     console.warn(`[Career path guidance] AI request unavailable: ${error.message}`);
   }
 
-  return buildFallbackPlan(priorities);
+  return buildFallbackPlan(priorities, resourceRecommendations);
 }

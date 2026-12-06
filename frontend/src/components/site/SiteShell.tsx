@@ -3,12 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { ChatAssistant } from './ChatAssistant';
+import dynamic from 'next/dynamic';
+
+const ChatAssistant = dynamic(() => import('./ChatAssistant').then((module) => module.ChatAssistant), { ssr: false });
 
 const navigation = [
   { href: '/about', label: 'Why PathSeeker' },
   { href: '/quiz', label: 'Take the quiz' },
   { href: '/careers', label: 'Explore work' },
+  { href: '/resources', label: 'Resources' },
+  { href: '/github', label: 'GitHub' },
+  { href: '/certifications', label: 'AI credentials' },
+  { href: '/courses', label: 'Courses' },
   { href: '/multimedia', label: 'Watch' },
   { href: '/blogs', label: 'Field notes' },
 ];
@@ -94,7 +100,6 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       </nav>
       <button className="menu-button" onClick={() => setMenuOpen((open) => !open)} aria-expanded={menuOpen} aria-label={menuOpen ? 'Close menu' : 'Open menu'}><i /><i /></button>
     </header>
-    {isHome && <aside className="page-index" aria-label="Home page sections">{progressSections.map((section, index) => <a key={section.id} className={activeSection === section.id ? 'is-active' : ''} href={`#${section.id}`} aria-label={`${index + 1}. ${section.label}`} title={section.label}><span>{String(index + 1).padStart(2, '0')}</span><i /></a>)}</aside>}
     <div className="site-body" key={pathname}>{children}</div>
     <ChatAssistant />
     <section className="footer-gallery" aria-labelledby="footer-gallery-title">

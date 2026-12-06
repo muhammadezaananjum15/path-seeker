@@ -38,6 +38,10 @@ export async function tryProxyToBackend(request: NextRequest, upstreamPath: stri
     const responseHeaders = new Headers({
       'Content-Type': upstream.headers.get('content-type') || 'application/json',
     });
+    for (const key of ['content-disposition', 'cache-control', 'x-content-type-options']) {
+      const value = upstream.headers.get(key);
+      if (value) responseHeaders.set(key, value);
+    }
     const cookieHeaders = (upstream.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.();
     if (cookieHeaders?.length) {
       for (const value of cookieHeaders) responseHeaders.append('set-cookie', value);
@@ -45,7 +49,15 @@ export async function tryProxyToBackend(request: NextRequest, upstreamPath: stri
       responseHeaders.set('set-cookie', upstream.headers.get('set-cookie')!);
     }
 
-    return new Response(await upstream.arrayBuffer(), {
+    const responseBody = await upstream.arrayBuffer();
+    const contentType = upstream.headers.get('content-type') || 'application/json';
+    if (isAuthRequest && upstream.status >= 500 && !contentType.toLowerCase().includes('json')) {
+      return Response.json({
+        success: false,
+        message: `The account service returned an internal error (${upstream.status}). Check whether signup completed by trying to sign in with the same email before retrying.`,
+      }, { status: upstream.status });
+    }
+    return new Response(responseBody, {
       status: upstream.status,
       headers: responseHeaders,
     });

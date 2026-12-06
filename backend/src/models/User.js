@@ -36,10 +36,23 @@ const userSchema = new mongoose.Schema(
     otp: {
       type: String,
       default: null,
+      select: false,
     },
     otpExpiry: {
       type: Date,
       default: null,
+      select: false,
+    },
+    // Compatibility with temporary accounts created by older Next.js fallbacks.
+    otpCode: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    otpExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
     },
     refreshToken: {
       type: String,

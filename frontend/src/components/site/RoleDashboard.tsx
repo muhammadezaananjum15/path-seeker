@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type User = { name: string; email: string; role: 'student' | 'graduate' | 'professional' };
-type SavedMap = { _id: string; title?: string; priorities?: string[]; reflection?: string };
+type SavedResource = { resourceId: string; title: string; category?: string; excerpt?: string };
+type SavedMap = { _id: string; title?: string; priorities?: string[]; reflection?: string; guidance?: string; resourceRecommendations?: SavedResource[] };
 
 const guides = {
   student: {
@@ -68,5 +69,6 @@ export function RoleDashboard() {
       <article className="dashboard-card dashboard-card-wide dashboard-next"><span className="eyebrow">NEXT ACTION</span><h3>{guide.actions[0][0]}</h3><p>{latestMap?.reflection || 'Pick one small action you can complete this week and use it as evidence for your next decision.'}</p><Link href={guide.actions[0][1]}>Open next step ↗</Link></article>
     </section>
     <section className="dashboard-saved"><div><span className="eyebrow">YOUR ACCOUNT</span><h2>Keep your saved career maps together.</h2><p>Review, rename, and update the maps connected to your profile.</p></div><Link href="/account">OPEN SAVED MAPS ↗</Link></section>
+    {latestMap?.resourceRecommendations?.length ? <section className="dashboard-saved"><div><span className="eyebrow">YOUR LATEST MAP / MATCHED READING</span><h2>Learning material picked from your interests.</h2><p>These sources were retrieved from PathSeeker’s indexed document library for your latest assessment.</p>{latestMap.resourceRecommendations.slice(0, 4).map((resource) => <article key={resource.resourceId}><strong>{resource.title}</strong><p>{resource.category} · {resource.excerpt}</p><Link href={`/resources?search=${encodeURIComponent(resource.title)}`}>READ COMPLETE RESOURCE ↗</Link></article>)}</div><Link href="/resources">OPEN RESOURCE LIBRARY ↗</Link></section> : null}
   </main>;
 }

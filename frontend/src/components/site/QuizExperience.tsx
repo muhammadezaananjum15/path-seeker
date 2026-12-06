@@ -18,11 +18,14 @@ type RoadmapStep = {
   action: string;
 };
 
+type RecommendedResource = { resourceId: string; title: string; category: string; heading?: string; excerpt: string };
+
 type EnrichedResult = QuizResult & {
   guidance?: string;
   guidanceProvider?: string;
   recommendedCareers?: RecommendedCareer[];
   roadmap?: RoadmapStep[];
+  resourceRecommendations?: RecommendedResource[];
   assessmentId?: string;
 };
 
@@ -200,6 +203,11 @@ export function QuizExperience() {
           </div>
         </section>
       )}
+
+      <section className="result-roadmap">
+        <span className="eyebrow">FROM THE PATHSEEKER LIBRARY</span>
+        {result.resourceRecommendations?.length ? <div className="roadmap-grid">{result.resourceRecommendations.map((resource, index) => <article key={`${resource.resourceId}-${index}`}><span>{resource.category}{resource.heading ? ` / ${resource.heading}` : ''}</span><h3>{resource.title}</h3><p>{resource.excerpt}</p><Link href={`/resources?search=${encodeURIComponent(resource.title)}`}>EXPLORE THIS SOURCE ↗</Link></article>)}</div> : <p>There are no matching library resources for this career map yet.</p>}
+      </section>
 
       <section className="result-reflection"><div><span className="section-number">HOW TO READ YOUR MAP</span><h2>A useful signal,<br/>not a score of your potential.</h2><p>Each dimension is scaled against the answers in this check-in. The ranking shows which kinds of contribution came through most strongly in your choices; it does not measure your ability, experience, or chances of getting hired.</p></div><ol><li><span>01</span>Read your top three themes and notice which one feels familiar.</li><li><span>02</span>Open a role that draws on that kind of work and check the actual tasks.</li><li><span>03</span>Pick one small project or skill to explore before making a larger decision.</li></ol></section>
       <section className="results-feed"><div className="results-feed-heading"><span className="eyebrow">A LITTLE CONTEXT FOR YOUR NEXT STEP</span><h2>Real openings.<br /><span>Useful perspectives.</span></h2><p>Fresh roles and articles picked for the interests you named.</p></div><Recommendations priorities={priorities.slice(0, 3)} /></section>

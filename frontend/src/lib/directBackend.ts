@@ -1,3 +1,4 @@
+import 'server-only';
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -13,6 +14,8 @@ type UserDoc = {
   role: 'student' | 'graduate' | 'professional' | 'admin';
   isVerified: boolean;
   isBanned?: boolean;
+  otp?: string | null;
+  otpExpiry?: Date | null;
   otpCode?: string | null;
   otpExpiresAt?: Date | null;
   refreshTokenHash?: string | null;
@@ -90,6 +93,8 @@ function getUserModel(): Model<UserDoc> {
       role: { type: String, enum: ['student', 'graduate', 'professional', 'admin'], default: 'student' },
       isVerified: { type: Boolean, default: false },
       isBanned: { type: Boolean, default: false },
+      otp: { type: String, select: false },
+      otpExpiry: { type: Date, select: false },
       otpCode: { type: String, select: false },
       otpExpiresAt: { type: Date, select: false },
       refreshTokenHash: { type: String, select: false },
@@ -258,8 +263,8 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
         passwordHash: await bcrypt.hash(password, 10),
         role,
         isVerified: false,
-        otpCode: await bcrypt.hash(otp, 8),
-        otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
+        otp: await bcrypt.hash(otp, 8),
+        otpExpiry: new Date(Date.now() + 15 * 60 * 1000),
       });
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && error.code === 11000) {
@@ -282,15 +287,19 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
   if (action === 'verify-otp') {
     const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
     const otp = typeof body.otp === 'string' ? body.otp.trim() : '';
-    const user = await User.findOne({ email }).select('+otpCode +otpExpiresAt');
-    if (!user || !user.otpCode || !user.otpExpiresAt || user.otpExpiresAt < new Date()) {
+    const user = await User.findOne({ email }).select('+otp +otpExpiry +otpCode +otpExpiresAt');
+    const storedOtp = user?.otp || user?.otpCode;
+    const expiresAt = user?.otpExpiry || user?.otpExpiresAt;
+    if (!user || !storedOtp || !expiresAt || expiresAt < new Date()) {
       return Response.json({ success: false, message: 'Verification code is invalid or expired.' }, { status: 400 });
     }
-    if (!(await bcrypt.compare(otp, user.otpCode))) {
+    if (!(await bcrypt.compare(otp, storedOtp))) {
       return Response.json({ success: false, message: 'Incorrect verification code.' }, { status: 400 });
     }
     const tokens = signTokens(String(user._id));
     user.isVerified = true;
+    user.otp = null;
+    user.otpExpiry = null;
     user.otpCode = null;
     user.otpExpiresAt = null;
     user.refreshTokenHash = hashRefreshToken(tokens.refreshToken);
@@ -309,8 +318,10 @@ export async function handleAuthDirect(request: NextRequest, action: string): Pr
     const user = await User.findOne({ email });
     if (!user) return Response.json({ success: false, message: 'Account not found.' }, { status: 404 });
     const otp = String(crypto.randomInt(100000, 999999));
-    user.otpCode = await bcrypt.hash(otp, 8);
-    user.otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    user.otp = await bcrypt.hash(otp, 8);
+    user.otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
+    user.otpCode = null;
+    user.otpExpiresAt = null;
     await user.save();
     return Response.json({
       success: true,
