@@ -69,19 +69,31 @@ export const register = async (req, res, next) => {
     if (password.length < 12 || password.length > 128) {
       return res.status(400).json({ success: false, message: 'Password must be between 12 and 128 characters.' });
     }
-    if (await User.exists({ email: cleanEmail, isVerified: true })) {
+    const existing = await User.findOne({ email: cleanEmail });
+    if (existing?.isVerified) {
       return res.status(409).json({ success: false, message: 'User with this email already exists.' });
     }
 
     const role = ['student', 'graduate', 'professional'].includes(req.body.role) ? req.body.role : 'student';
     const passwordHash = await bcrypt.hash(password, 12);
     const otp = generateOtp();
+    const otpHash = await bcrypt.hash(otp, 8);
     const otpExpiry = new Date(Date.now() + 15 * 60 * 1000);
-    const user = await User.findOneAndUpdate(
-      { email: cleanEmail, isVerified: false },
-      { name: cleanName, passwordHash, role, otp: await bcrypt.hash(otp, 8), otpExpiry },
-      { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
-    );
+    const user = existing
+      ? await User.findByIdAndUpdate(
+          existing._id,
+          { name: cleanName, passwordHash, role, isVerified: false, otp: otpHash, otpExpiry },
+          { new: true, runValidators: true },
+        )
+      : await User.create({
+          name: cleanName,
+          email: cleanEmail,
+          passwordHash,
+          role,
+          isVerified: false,
+          otp: otpHash,
+          otpExpiry,
+        });
     await Profile.findOneAndUpdate({ userId: user._id }, { $setOnInsert: { userId: user._id } }, { upsert: true, new: true });
 
     const emailResult = await sendEmail({

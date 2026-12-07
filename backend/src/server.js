@@ -45,7 +45,9 @@ import blogRoutes from './routes/blogRoutes.js';
 const app = express();
 app.disable('x-powered-by');
 const PORT = Number(process.env.PORT || 5000);
-if (process.env.TRUST_PROXY === 'true') app.set('trust proxy', 1);
+if (process.env.TRUST_PROXY === 'true' || process.env.VERCEL || process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 const sanitizeObject = (value) => {
   if (!value || typeof value !== 'object') return value;
@@ -63,6 +65,7 @@ const apiLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   skip: () => process.env.NODE_ENV === 'test',
 });
 
@@ -71,6 +74,7 @@ const authLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   skip: () => process.env.NODE_ENV === 'test',
 });
 
@@ -187,7 +191,7 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Ensure DB connection in serverless environments (e.g. Vercel Express)
 let initPromise = null;
-app.use(async (req, _res, next) => {
+app.use(async (req, res, next) => {
   if (req.path === '/api/health' || mongoose.connection.readyState === 1) return next();
   try {
     if (!initPromise) {
@@ -196,13 +200,17 @@ app.use(async (req, _res, next) => {
         await connectDB();
         await syncVaultKeysToEnv();
         await bootstrapAdmin();
-        await bootstrapResources();
+        if (!process.env.VERCEL) await bootstrapResources();
       })();
     }
     await initPromise;
   } catch (err) {
     initPromise = null;
-    return next(err);
+    console.error('[PathSeeker Init Error]', err.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Database connection is unavailable. Check MONGO_URI in your environment settings.',
+    });
   }
   return next();
 });
